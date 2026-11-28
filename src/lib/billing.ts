@@ -6,7 +6,9 @@ export function getBilling() {
   const key = process.env.STRIPE_SECRET_KEY;
   const price = process.env.STRIPE_PRICE_ID;
   if (!key || !price) return null;
-  return { stripe: new Stripe(key, { timeout: 10000, maxNetworkRetries: 1 }), price };
+  const livemode = /^(?:sk|rk)_live_/.test(key);
+  if (!livemode && !/^(?:sk|rk)_test_/.test(key)) return null;
+  return { stripe: new Stripe(key, { timeout: 10000, maxNetworkRetries: 1 }), price, livemode };
 }
 
 export async function checkoutPrice(stripe: Stripe, priceId: string) {
@@ -29,25 +31,26 @@ export function siteOrigin() {
   return origin.origin;
 }
 
-export async function findCustomer(userId: string) {
+export async function findCustomer(userId: string, livemode: boolean) {
   const [row] = await database()`
-    SELECT customer_id FROM actioninbox.billing_customers WHERE user_id = ${userId}
+    SELECT customer_id FROM actioninbox.billing_customers_by_mode
+    WHERE user_id = ${userId} AND livemode = ${livemode}
   `;
   return row?.customer_id as string | undefined;
 }
 
-export async function getOrCreateCustomer(stripe: Stripe, userId: string, email: string) {
-  const existing = await findCustomer(userId);
+export async function getOrCreateCustomer(stripe: Stripe, userId: string, email: string, livemode: boolean) {
+  const existing = await findCustomer(userId, livemode);
   if (existing) return existing;
 
   const customer = await stripe.customers.create(
     { email, metadata: { actioninbox_user_id: userId } },
-    { idempotencyKey: `actioninbox-customer-${userId}` },
+    { idempotencyKey: `actioninbox-customer-${livemode ? "live" : "test"}-${userId}` },
   );
   const [row] = await database()`
-    INSERT INTO actioninbox.billing_customers (user_id, customer_id)
-    VALUES (${userId}, ${customer.id})
-    ON CONFLICT (user_id) DO UPDATE SET user_id = EXCLUDED.user_id
+    INSERT INTO actioninbox.billing_customers_by_mode (user_id, livemode, customer_id)
+    VALUES (${userId}, ${livemode}, ${customer.id})
+    ON CONFLICT (user_id, livemode) DO UPDATE SET user_id = EXCLUDED.user_id
     RETURNING customer_id
   `;
   return row.customer_id as string;
@@ -67,6 +70,6 @@ export async function canUseWorkspace(userId: string) {
   if (hasPilotAccess(userId)) return true;
   const billing = getBilling();
   if (!billing) return false;
-  const customer = await findCustomer(userId);
+  const customer = await findCustomer(userId, billing.livemode);
   return Boolean(customer && await subscriptionState(billing.stripe, customer, billing.price) === "active");
 }

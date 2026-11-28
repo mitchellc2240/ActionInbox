@@ -17,11 +17,12 @@ export async function openBilling(form: FormData) {
 
   try {
     const returnUrl = `${siteOrigin()}/account`;
-    const { stripe, price } = billing;
-    await checkoutPrice(stripe, price);
+    const { stripe, price, livemode } = billing;
+    const configuredPrice = await checkoutPrice(stripe, price);
+    if (configuredPrice.livemode !== livemode) throw new Error("Stripe key and price mode must match.");
     const customer = portal
-      ? await findCustomer(user.id)
-      : await getOrCreateCustomer(stripe, user.id, user.email);
+      ? await findCustomer(user.id, livemode)
+      : await getOrCreateCustomer(stripe, user.id, user.email, livemode);
     if (customer) {
       const state = await subscriptionState(stripe, customer, price);
       if (portal || state !== "none") {

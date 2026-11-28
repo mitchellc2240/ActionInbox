@@ -14,9 +14,10 @@ export async function Subscription({ userId, status, sessionId }: {
   }
 
   try {
-    const { stripe, price } = billing;
+    const { stripe, price, livemode } = billing;
     const configuredPrice = await checkoutPrice(stripe, price);
-    const customer = await findCustomer(userId);
+    if (configuredPrice.livemode !== livemode) throw new Error("Stripe key and price mode must match.");
+    const customer = await findCustomer(userId, livemode);
     const state = customer ? await subscriptionState(stripe, customer, price) : "none";
     let paid = false;
     if (status === "success" && customer && sessionId?.startsWith("cs_")) {
@@ -32,6 +33,7 @@ export async function Subscription({ userId, status, sessionId }: {
       <h2>ActionInbox subscription</h2>
       <p>Turn emails into summaries, tasks, deadlines, and editable reply drafts. Keep your plans organized in your own workspace and Calendar.</p>
       <p><strong>{amount} per {interval}</strong></p>
+      {configuredPrice.livemode && <p>Payment starts a recurring subscription at the price above. Manage or cancel it through Manage subscription after checkout.</p>}
       {!configuredPrice.livemode && <p>Stripe test checkout. Use the test card 4242 4242 4242 4242, a future expiry date, and any three-digit CVC. Test payments move no money.</p>}
       {paid && <p role="status">Payment confirmed. Thank you! <Link href="/workspace">Open your workspace</Link></p>}
       {status === "success" && !paid && <p role="status">Checking payment status. Refresh this page shortly to confirm.</p>}
