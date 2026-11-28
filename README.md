@@ -14,6 +14,9 @@ Set these server-side environment variables in the Vercel deployment environment
 | `OPENAI_API_KEY` | OpenAI project key with access to the Responses API and GPT-5.4 mini |
 | `ACTIONINBOX_SUPPORT_EMAIL` | Optional address for beta help |
 | `ACTIONINBOX_DEMO_CODE` | Optional access code for the separate assignment demo |
+| `STRIPE_SECRET_KEY` | Stripe sandbox/test secret key for grading checkout |
+| `STRIPE_PRICE_ID` | Active fixed monthly or yearly recurring price from the same Stripe environment |
+| `ACTIONINBOX_SITE_URL` | Public production origin, such as https://action-inbox-sooty.vercel.app |
 
 Apply [002_workspace.sql](db/002_workspace.sql), [003_beta_usage.sql](db/003_beta_usage.sql), [004_analysis_preferences.sql](db/004_analysis_preferences.sql), and [005_reply_sign_off.sql](db/005_reply_sign_off.sql) in order using the Neon SQL Editor for that branch and database. Add the production site origin to Neon Auth's trusted domains. Enable email/password signup and configure verification and mail delivery for the branch. See the [Neon Auth production checklist](https://neon.com/docs/auth/production-checklist).
 
@@ -29,3 +32,11 @@ Deploy the commit to Production after saving these settings. Vercel automaticall
 Use Node.js 20.9 or newer and install dependencies with `npm ci`. Set the environment variables in an untracked `.env.local` pointing to a development Neon branch. Run `npm run dev` and visit http://localhost:3000/account.
 
 Run `npm run typecheck` and `npm run build` before deploying.
+
+## Verify Stripe checkout
+
+In Stripe's test environment, create an active product and fixed recurring price. Set the three Stripe/site variables above in Vercel Production, then redeploy. Enable the Stripe customer portal for that test environment.
+
+Sign in and open Account → Subscription. The app displays the price from Stripe. Continue to checkout, use test card 4242 4242 4242 4242 with a future expiry and any three-digit CVC, and finish the test payment. Confirm the return page says payment is confirmed and the subscription is active. Refresh to check persistence, then open Manage subscription. Also cancel a fresh checkout and confirm the cancellation message. Test mode moves no money.
+
+Subscription status is read directly from Stripe. The free beta workspace remains accessible to signed-in accounts, including the grading demo account.

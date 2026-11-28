@@ -6,7 +6,27 @@ export function getBilling() {
   const key = process.env.STRIPE_SECRET_KEY;
   const price = process.env.STRIPE_PRICE_ID;
   if (!key || !price) return null;
-  return { stripe: new Stripe(key), price };
+  return { stripe: new Stripe(key, { timeout: 10000, maxNetworkRetries: 1 }), price };
+}
+
+export async function checkoutPrice(stripe: Stripe, priceId: string) {
+  const price = await stripe.prices.retrieve(priceId, { expand: ["product"] });
+  if (!price.active || !price.recurring || price.type !== "recurring" || price.unit_amount === null) {
+    throw new Error("Configure an active fixed recurring Stripe price.");
+  }
+  const product = price.product;
+  if (typeof product !== "string" && ("deleted" in product || !product.active)) {
+    throw new Error("Configure an active Stripe product.");
+  }
+  return price;
+}
+
+export function siteOrigin() {
+  const configured = process.env.ACTIONINBOX_SITE_URL ??
+    (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "");
+  const origin = new URL(configured);
+  if (origin.protocol !== "https:" && origin.hostname !== "localhost") throw new Error("Invalid site origin.");
+  return origin.origin;
 }
 
 export async function findCustomer(userId: string) {
