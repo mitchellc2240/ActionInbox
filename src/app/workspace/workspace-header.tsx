@@ -15,7 +15,7 @@ export function WorkspaceHeader({ email, current }: { email: string; current: "w
         <nav className={styles.tabs} aria-label="Workspace navigation">
           <Link href="/workspace" aria-current={current === "workspace" ? "page" : undefined}>Workspace</Link>
           <Link href="/workspace/calendar" aria-current={current === "calendar" ? "page" : undefined}>Calendar</Link>
-          <Link href="/account#subscription">Subscription</Link>
+          <Link href="/account">Account</Link>
         </nav>
       </div>
     </header>
