@@ -15,8 +15,8 @@ export function TaskEditor({ planId, index, dueDate, priority, expanded = false 
       <form action={action} className={styles.taskEditorForm}>
         {confirming ? (
           <>
-            <span>Delete this task?</span>
-            <button type="submit" name="intent" value="remove" disabled={pending}>Confirm deletion</button>
+            <span>Delete this task permanently?</span>
+            <button type="submit" name="intent" value="remove" disabled={pending} className={styles.danger}>{pending ? "Deleting…" : "Delete task"}</button>
             <button type="button" disabled={pending} onClick={() => setConfirming(false)}>Cancel</button>
           </>
         ) : (
@@ -26,8 +26,8 @@ export function TaskEditor({ planId, index, dueDate, priority, expanded = false 
               <option value="">None</option>
               {Object.entries(taskPriorities).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select></label>
-            <button type="submit" name="intent" value="edit" disabled={pending}>{pending ? "Saving…" : "Save task"}</button>
-            <button type="button" disabled={pending} onClick={() => setConfirming(true)}>Delete task</button>
+            <button type="submit" name="intent" value="edit" disabled={pending} className={styles.primary}>{pending ? "Saving…" : "Save changes"}</button>
+            <button type="button" disabled={pending} className={styles.danger} onClick={() => setConfirming(true)}>Delete task</button>
           </>
         )}
         {error && <p role="alert">{error}</p>}
@@ -36,7 +36,7 @@ export function TaskEditor({ planId, index, dueDate, priority, expanded = false 
 
   return expanded ? form : (
     <details className={styles.taskEditor}>
-      <summary>{dueDate ? "Edit task" : "Add date or edit task"}</summary>
+      <summary>{dueDate ? "Edit date or priority" : "Add a date or priority"}</summary>
       {form}
     </details>
   );

@@ -28,14 +28,18 @@ export async function openBilling(form: FormData) {
       if (portal || state !== "none") {
         target = (await stripe.billingPortal.sessions.create({ customer, return_url: returnUrl })).url;
       } else {
-        target = (await stripe.checkout.sessions.create({
+        // Reuse a checkout that is still open for this customer, so two tabs can't start two subscriptions.
+        const open = await stripe.checkout.sessions.list({ customer, status: "open", limit: 10 });
+        const existing = open.data.find((session) => session.mode === "subscription" &&
+          session.client_reference_id === user.id && session.metadata?.actioninbox_price === price && session.url);
+        target = existing?.url ?? (await stripe.checkout.sessions.create({
           customer,
           client_reference_id: user.id,
           mode: "subscription",
           line_items: [{ price, quantity: 1 }],
           success_url: `${returnUrl}?billing=success&session_id={CHECKOUT_SESSION_ID}#subscription`,
           cancel_url: `${returnUrl}?billing=canceled#subscription`,
-          metadata: { actioninbox_user_id: user.id },
+          metadata: { actioninbox_user_id: user.id, actioninbox_price: price },
           subscription_data: { metadata: { actioninbox_user_id: user.id } },
         }, { idempotencyKey: `actioninbox-checkout-${customer}-${price}-${Math.floor(Date.now() / 60000)}` })).url;
       }

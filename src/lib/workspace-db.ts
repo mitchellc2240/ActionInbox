@@ -29,13 +29,15 @@ export async function saveAnalysisPreferences(userId: string, preferences: Analy
   `;
 }
 
+export const dailyAnalysisLimit = 20;
+
 export async function reserveAnalysis(userId: string) {
   const rows = await database()`
     WITH account_attempt AS (
       INSERT INTO actioninbox.analysis_usage AS usage (user_id, usage_day, attempts)
       VALUES (${userId}, (now() AT TIME ZONE 'UTC')::date, 1)
       ON CONFLICT (user_id, usage_day) DO UPDATE SET attempts = usage.attempts + 1
-      WHERE usage.attempts < 20
+      WHERE usage.attempts < ${dailyAnalysisLimit}
       RETURNING usage_day
     )
     INSERT INTO actioninbox.beta_usage AS usage (usage_day, attempts)
@@ -45,6 +47,35 @@ export async function reserveAnalysis(userId: string) {
     RETURNING attempts
   `;
   return rows.length === 1;
+}
+
+/** Gives back an attempt reserved by reserveAnalysis when the analysis did not produce a plan. */
+export async function releaseAnalysis(userId: string) {
+  await database()`
+    WITH account_release AS (
+      UPDATE actioninbox.analysis_usage
+      SET attempts = attempts - 1
+      WHERE user_id = ${userId} AND usage_day = (now() AT TIME ZONE 'UTC')::date AND attempts > 1
+      RETURNING usage_day
+    ), account_delete AS (
+      DELETE FROM actioninbox.analysis_usage
+      WHERE user_id = ${userId} AND usage_day = (now() AT TIME ZONE 'UTC')::date AND attempts = 1
+      RETURNING usage_day
+    ), released AS (
+      SELECT usage_day FROM account_release UNION ALL SELECT usage_day FROM account_delete
+    )
+    UPDATE actioninbox.beta_usage
+    SET attempts = attempts - 1
+    WHERE usage_day IN (SELECT usage_day FROM released) AND attempts > 1
+  `;
+}
+
+export async function analysesUsedToday(userId: string) {
+  const [row] = await database()`
+    SELECT attempts FROM actioninbox.analysis_usage
+    WHERE user_id = ${userId} AND usage_day = (now() AT TIME ZONE 'UTC')::date
+  `;
+  return Number(row?.attempts ?? 0);
 }
 
 export async function savePlan(userId: string, result: string) {
@@ -83,10 +114,24 @@ export async function listPlans(userId: string, query: string, page: number) {
     SELECT id, result, completed, (created_at AT TIME ZONE 'UTC')::date::text AS saved_on
     FROM actioninbox.plans
     WHERE user_id = ${userId}
-      AND (${query} = '' OR strpos(lower(result::text), lower(${query})) > 0)
+      AND (${query} = '' OR strpos(lower(concat_ws(' ',
+        result->>'assignment_title',
+        result->>'summary',
+        result->>'reply_draft',
+        jsonb_path_query_array(result, '$.tasks[*].title')::text
+      )), lower(${query})) > 0)
     ORDER BY created_at DESC, id DESC
     LIMIT ${plansPerPage + 1} OFFSET ${(page - 1) * plansPerPage}
   ` as SavedPlan[];
+}
+
+export async function getPlan(userId: string, planId: string) {
+  const [plan] = await database()`
+    SELECT id, result, completed, (created_at AT TIME ZONE 'UTC')::date::text AS saved_on
+    FROM actioninbox.plans
+    WHERE user_id = ${userId} AND id = ${planId}::uuid
+  ` as SavedPlan[];
+  return plan ?? null;
 }
 
 export async function listTaskPlans(userId: string) {
@@ -106,13 +151,15 @@ export async function listTaskPlans(userId: string) {
 }
 
 export async function setTask(userId: string, planId: string, index: number, done: boolean) {
-  await database()`
+  const rows = await database()`
     UPDATE actioninbox.plans
     SET completed = jsonb_set(completed, ARRAY[${String(index)}]::text[], to_jsonb(${done}::boolean))
     WHERE user_id = ${userId} AND id = ${planId}::uuid
       AND jsonb_typeof(result->'tasks'->${index}::integer) = 'object'
       AND (result->'tasks'->${index}::integer->>'review') IS DISTINCT FROM 'pending'
+    RETURNING id
   `;
+  return rows.length === 1;
 }
 
 export async function editSavedTask(userId: string, planId: string, index: number,
@@ -131,6 +178,22 @@ export async function editSavedTask(userId: string, planId: string, index: numbe
     WHERE user_id = ${userId} AND id = ${planId}::uuid
       AND jsonb_typeof(result #> ${path}::text[]) = 'object'
       AND (COALESCE(result #>> (${path}::text[] || 'review'::text), '') = 'pending') = ${reviewing}::boolean
+    RETURNING id
+  `;
+  return rows.length === 1;
+}
+
+export async function acceptAllTasks(userId: string, planId: string) {
+  const rows = await database()`
+    UPDATE actioninbox.plans
+    SET result = jsonb_set(result, '{tasks}', (
+      SELECT COALESCE(jsonb_agg(
+        CASE WHEN jsonb_typeof(task) = 'object' AND task->>'review' = 'pending'
+          THEN task || '{"review":"accepted"}'::jsonb ELSE task END
+        ORDER BY idx), '[]'::jsonb)
+      FROM jsonb_array_elements(result->'tasks') WITH ORDINALITY AS item(task, idx)
+    ))
+    WHERE user_id = ${userId} AND id = ${planId}::uuid
     RETURNING id
   `;
   return rows.length === 1;

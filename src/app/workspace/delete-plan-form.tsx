@@ -10,15 +10,15 @@ export function DeletePlanForm({ planId }: { planId: string }) {
   if (!confirming) {
     return (
       <div className={styles.deletePlan}>
-        <button type="button" onClick={() => setConfirming(true)}>Delete plan</button>
+        <button type="button" className={styles.danger} onClick={() => setConfirming(true)}>Delete plan</button>
       </div>
     );
   }
 
   return (
     <form className={styles.deletePlan} action={action}>
-      <p>Delete this plan and its tasks permanently?</p>
-      <button type="submit" disabled={pending}>{pending ? "Deleting…" : "Confirm deletion"}</button>
+      <p>Delete this plan, its tasks and draft permanently?</p>
+      <button type="submit" disabled={pending} className={styles.danger}>{pending ? "Deleting…" : "Delete plan"}</button>
       <button type="button" disabled={pending} onClick={() => setConfirming(false)}>Cancel</button>
       {error && <p role="alert">{error}</p>}
     </form>
