@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { checkoutPrice, findCustomer, getBilling, subscriptionState } from "@/lib/billing";
+import { BillingConfigurationError, billingFailure, checkoutPrice, findCustomer, getBilling, subscriptionState } from "@/lib/billing";
 import { BillingForm } from "./billing-form";
 
 export async function Subscription({ userId, status, sessionId }: {
@@ -13,14 +13,18 @@ export async function Subscription({ userId, status, sessionId }: {
     </section>;
   }
 
+  let step = "price";
   try {
     const { stripe, price, livemode } = billing;
     const configuredPrice = await checkoutPrice(stripe, price);
-    if (configuredPrice.livemode !== livemode) throw new Error("Stripe key and price mode must match.");
+    if (configuredPrice.livemode !== livemode) throw new BillingConfigurationError("stripe-key-price-mode-mismatch");
+    step = "customer-record";
     const customer = await findCustomer(userId, livemode);
+    step = "subscription";
     const state = customer ? await subscriptionState(stripe, customer, price) : "none";
     let paid = false;
     if (status === "success" && customer && sessionId?.startsWith("cs_")) {
+      step = "payment-confirmation";
       const session = await stripe.checkout.sessions.retrieve(sessionId);
       paid = session.customer === customer && session.client_reference_id === userId &&
         session.status === "complete" && session.payment_status === "paid";
@@ -43,10 +47,13 @@ export async function Subscription({ userId, status, sessionId }: {
       {state === "needs_attention" && <p>Your subscription needs attention. Open Stripe to review it.</p>}
       <BillingForm portal={state !== "none"} />
     </section>;
-  } catch {
+  } catch (error) {
+    const reference = billingFailure(error, step);
+    console.error("ActionInbox subscription unavailable", { reference });
     return <section id="subscription">
       <h2>ActionInbox subscription</h2>
       <p role="alert">Checkout is temporarily unavailable. Please try again shortly or contact support.</p>
+      <p>Support reference · {reference}</p>
     </section>;
   }
 }

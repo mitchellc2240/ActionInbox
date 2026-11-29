@@ -2,6 +2,22 @@ import Stripe from "stripe";
 import { database } from "./workspace-db";
 import { hasPilotAccess } from "./pilot";
 
+export class BillingConfigurationError extends Error {
+  constructor(public readonly code: string) {
+    super(code);
+  }
+}
+
+export function billingFailure(error: unknown, step: string) {
+  if (error instanceof BillingConfigurationError) return error.code;
+  if (error instanceof Stripe.errors.StripeAuthenticationError) return "stripe-key-invalid";
+  if (error instanceof Stripe.errors.StripePermissionError) return `${step}-permission-denied`;
+  if (error instanceof Stripe.errors.StripeInvalidRequestError && error.code === "resource_missing") {
+    return `${step}-not-found`;
+  }
+  return `${step}-unavailable`;
+}
+
 export function getBilling() {
   const key = process.env.STRIPE_SECRET_KEY;
   const price = process.env.STRIPE_PRICE_ID;
@@ -14,11 +30,11 @@ export function getBilling() {
 export async function checkoutPrice(stripe: Stripe, priceId: string) {
   const price = await stripe.prices.retrieve(priceId, { expand: ["product"] });
   if (!price.active || !price.recurring || price.type !== "recurring" || price.unit_amount === null) {
-    throw new Error("Configure an active fixed recurring Stripe price.");
+    throw new BillingConfigurationError("price-must-be-active-and-recurring");
   }
   const product = price.product;
   if (typeof product !== "string" && ("deleted" in product || !product.active)) {
-    throw new Error("Configure an active Stripe product.");
+    throw new BillingConfigurationError("product-must-be-active");
   }
   return price;
 }
