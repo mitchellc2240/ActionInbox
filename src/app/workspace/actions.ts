@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getAuth } from "@/lib/auth";
-import { deletePlan, editSavedTask, saveReplyDraft, setTask } from "@/lib/workspace-db";
+import { acceptAllTasks, deletePlan, editSavedTask, saveReplyDraft, setTask } from "@/lib/workspace-db";
 import { calendarDate } from "@/lib/deadlines";
 import { isTaskPriority } from "@/lib/task-priorities";
 
@@ -17,15 +17,33 @@ function refreshTasks() {
   revalidatePath("/workspace/calendar");
 }
 
+/** Marks a saved task done or open. Returns an error message, or "" on success. */
 export async function updateTask(planId: string, index: number, done: boolean) {
-  const auth = getAuth();
-  const session = auth && (await auth.getSession()).data;
-  if (!session?.user) throw new Error("Access required.");
-  if (!isTaskReference(planId, index) || typeof done !== "boolean") {
-    throw new Error("Invalid task.");
+  if (!isTaskReference(planId, index) || typeof done !== "boolean") return "Invalid task.";
+  try {
+    const auth = getAuth();
+    const session = auth && (await auth.getSession()).data;
+    if (!session?.user) return "Sign in again to update this task.";
+    if (!await setTask(session.user.id, planId, index, done)) return "This task is no longer available.";
+  } catch {
+    return "Could not update this task. Try again.";
   }
-  await setTask(session.user.id, planId, index, done);
   refreshTasks();
+  return "";
+}
+
+export async function acceptAll(planId: string, _previous: string, _form: FormData) {
+  if (typeof planId !== "string" || !planIdPattern.test(planId)) return "Invalid plan.";
+  try {
+    const auth = getAuth();
+    const session = auth && (await auth.getSession()).data;
+    if (!session?.user) return "Sign in again to accept these tasks.";
+    if (!await acceptAllTasks(session.user.id, planId)) return "This plan is no longer available.";
+  } catch {
+    return "Could not accept the tasks. Try again shortly.";
+  }
+  refreshTasks();
+  return "";
 }
 
 export async function changeTask(planId: string, index: number, _previous: string, form: FormData) {
@@ -56,8 +74,10 @@ export async function changeTask(planId: string, index: number, _previous: strin
 }
 
 export async function updateReplyDraft(planId: string, _previous: { message: string; error: boolean }, form: FormData) {
-  const draft = form.get("reply_draft");
-  if (typeof planId !== "string" || !planIdPattern.test(planId) || typeof draft !== "string" || draft.length > 12000) {
+  const submitted = form.get("reply_draft");
+  // Browsers submit textarea line breaks as CRLF; store LF so the saved draft matches what's on screen.
+  const draft = typeof submitted === "string" ? submitted.replace(/\r\n?/g, "\n") : null;
+  if (typeof planId !== "string" || !planIdPattern.test(planId) || draft === null || draft.length > 12000) {
     return { message: "Enter a draft of up to 12,000 characters.", error: true };
   }
   try {

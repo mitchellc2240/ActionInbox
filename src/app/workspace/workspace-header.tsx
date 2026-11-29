@@ -1,21 +1,28 @@
 import Link from "next/link";
 import { Icon } from "@/components/icon";
 import styles from "./workspace.module.css";
+import { TimeZoneSync } from "./time-zone-sync";
 
-export function WorkspaceHeader({ email, current }: { email: string; current: "workspace" | "calendar" }) {
+const tabs = [
+  { key: "workspace", href: "/workspace", label: "Workspace" },
+  { key: "calendar", href: "/workspace/calendar", label: "Calendar" },
+  { key: "account", href: "/account", label: "Account" },
+] as const;
+
+export function WorkspaceHeader({ email, current }: { email: string; current: (typeof tabs)[number]["key"] }) {
   return (
-    <header className="site-header">
+    <header className="site-header app-header">
+      <a className="skip-link" href="#main">Skip to content</a>
+      <TimeZoneSync />
       <div className={`container ${styles.header}`}>
         <Link href="/workspace" className="brand" aria-label="ActionInbox workspace">
           <span className="brand-icon"><Icon name="inbox" /></span>ActionInbox
         </Link>
-        <Link href="/account" className={styles.account} aria-label="Your account">
-          <span>{email}</span><strong>Account</strong>
-        </Link>
+        <span className={styles.signedIn} title={email}>Signed in as <strong>{email}</strong></span>
         <nav className={styles.tabs} aria-label="Workspace navigation">
-          <Link href="/workspace" aria-current={current === "workspace" ? "page" : undefined}>Workspace</Link>
-          <Link href="/workspace/calendar" aria-current={current === "calendar" ? "page" : undefined}>Calendar</Link>
-          <Link href="/account">Account</Link>
+          {tabs.map((tab) => (
+            <Link key={tab.key} href={tab.href} aria-current={current === tab.key ? "page" : undefined}>{tab.label}</Link>
+          ))}
         </nav>
       </div>
     </header>

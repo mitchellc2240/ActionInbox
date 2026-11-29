@@ -1,6 +1,6 @@
 import Stripe from "stripe";
+import { unstable_cache } from "next/cache";
 import { database } from "./workspace-db";
-import { hasPilotAccess } from "./pilot";
 
 export class BillingConfigurationError extends Error {
   constructor(public readonly code: string) {
@@ -39,6 +39,26 @@ export async function checkoutPrice(stripe: Stripe, priceId: string) {
   return price;
 }
 
+export function formatPrice(price: Stripe.Price) {
+  const zeroDecimal = ["bif", "clp", "djf", "gnf", "jpy", "kmf", "krw", "mga", "pyg", "rwf", "ugx", "vnd", "vuv", "xaf", "xof", "xpf"];
+  const amount = new Intl.NumberFormat("en-US", { style: "currency", currency: price.currency })
+    .format((price.unit_amount ?? 0) / (zeroDecimal.includes(price.currency) ? 1 : 100));
+  const recurring = price.recurring;
+  const interval = !recurring ? "" : recurring.interval_count === 1 ? recurring.interval : `${recurring.interval_count} ${recurring.interval}s`;
+  return { amount, interval };
+}
+
+/** Price shown on the public homepage, cached for an hour. Returns null when billing isn't configured or Stripe fails. */
+export const publicPrice = unstable_cache(async () => {
+  const billing = getBilling();
+  if (!billing) return null;
+  try {
+    return formatPrice(await checkoutPrice(billing.stripe, billing.price));
+  } catch {
+    return null;
+  }
+}, ["actioninbox-public-price"], { revalidate: 3600 });
+
 export function siteOrigin() {
   const configured = process.env.ACTIONINBOX_SITE_URL ??
     (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "");
@@ -72,8 +92,8 @@ export async function getOrCreateCustomer(stripe: Stripe, userId: string, email:
   return row.customer_id as string;
 }
 
-export async function subscriptionState(stripe: Stripe, customer: string, price: string) {
-  let state: "none" | "needs_attention" = "none";
+export async function subscriptionState(stripe: Stripe, customer: string, price: string): Promise<SubscriptionState> {
+  let state: SubscriptionState = "none";
   for await (const subscription of stripe.subscriptions.list({ customer, status: "all" })) {
     if (!subscription.items.data.some((item) => item.price.id === price)) continue;
     if (["active", "trialing"].includes(subscription.status)) return "active";
@@ -82,10 +102,35 @@ export async function subscriptionState(stripe: Stripe, customer: string, price:
   return state;
 }
 
-export async function canUseWorkspace(userId: string) {
-  if (hasPilotAccess(userId)) return true;
-  const billing = getBilling();
-  if (!billing) return false;
-  const customer = await findCustomer(userId, billing.livemode);
-  return Boolean(customer && await subscriptionState(billing.stripe, customer, billing.price) === "active");
+export type SubscriptionState = "active" | "needs_attention" | "none";
+
+/** Stores the latest subscription status sent by Stripe webhooks. Older events never overwrite newer ones. */
+export async function recordSubscription(subscription: Stripe.Subscription, eventCreated: number) {
+  const customer = typeof subscription.customer === "string" ? subscription.customer : subscription.customer.id;
+  const prices = subscription.items.data.map((item) => item.price.id);
+  await database()`
+    INSERT INTO actioninbox.billing_subscriptions
+      (subscription_id, customer_id, livemode, status, price_ids, cancel_at_period_end, event_created)
+    VALUES (${subscription.id}, ${customer}, ${subscription.livemode}, ${subscription.status},
+      ${prices}::text[], ${subscription.cancel_at_period_end}, to_timestamp(${eventCreated}))
+    ON CONFLICT (subscription_id) DO UPDATE SET
+      status = EXCLUDED.status,
+      price_ids = EXCLUDED.price_ids,
+      cancel_at_period_end = EXCLUDED.cancel_at_period_end,
+      event_created = EXCLUDED.event_created,
+      updated_at = now()
+    WHERE actioninbox.billing_subscriptions.event_created <= EXCLUDED.event_created
+  `;
+}
+
+/** Last status recorded by webhooks, used when Stripe can't be reached. */
+export async function storedSubscriptionState(customer: string, price: string): Promise<SubscriptionState | null> {
+  const rows = await database()`
+    SELECT status FROM actioninbox.billing_subscriptions
+    WHERE customer_id = ${customer} AND ${price} = ANY(price_ids)
+  ` as { status: string }[];
+  if (!rows.length) return null;
+  if (rows.some((row) => ["active", "trialing"].includes(row.status))) return "active";
+  if (rows.some((row) => !["canceled", "incomplete_expired"].includes(row.status))) return "needs_attention";
+  return "none";
 }

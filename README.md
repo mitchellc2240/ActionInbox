@@ -1,6 +1,6 @@
 # ActionInbox
 
-The free beta turns pasted email or a screenshot into a summary, suggested tasks, and an editable draft reply. Accepted tasks appear on the calendar and can be prioritized. Plans and completion states are saved to the signed-in account. The beta allows 20 attempts per account and 200 across beta accounts per UTC day.
+The free beta turns pasted email or a screenshot into a summary, suggested tasks, and an editable draft reply. Accepted tasks appear on the calendar and can be prioritized. Plans and completion states are saved to the signed-in account. The beta allows 20 analyses per account and 200 across beta accounts per UTC day; failed analyses are not counted. An optional Stripe subscription supports development and does not gate any features.
 
 ## Deploy the beta
 
@@ -12,13 +12,15 @@ Set these server-side environment variables in the Vercel deployment environment
 | `NEON_AUTH_BASE_URL` | Neon Auth base URL for that branch |
 | `NEON_AUTH_COOKIE_SECRET` | Random secret of at least 32 characters, unique to this environment |
 | `OPENAI_API_KEY` | OpenAI project key with access to the Responses API and GPT-5.4 mini |
-| `ACTIONINBOX_SUPPORT_EMAIL` | Optional address for beta help |
-| `ACTIONINBOX_DEMO_CODE` | Optional access code for the separate assignment demo |
-| `STRIPE_SECRET_KEY` | Stripe sandbox/test secret key for grading checkout |
+| `ACTIONINBOX_SUPPORT_EMAIL` | Optional address for help; shown on Account, Privacy and Terms |
+| `STRIPE_SECRET_KEY` | Stripe secret or restricted key (`sk_`/`rk_`, test or live) |
 | `STRIPE_PRICE_ID` | Active fixed monthly or yearly recurring price from the same Stripe environment |
+| `STRIPE_WEBHOOK_SECRET` | Signing secret (`whsec_…`) for the `/api/stripe/webhook` endpoint |
 | `ACTIONINBOX_SITE_URL` | Public production origin, such as https://action-inbox-sooty.vercel.app |
 
-Apply [002_workspace.sql](db/002_workspace.sql), [003_beta_usage.sql](db/003_beta_usage.sql), [004_analysis_preferences.sql](db/004_analysis_preferences.sql), [005_reply_sign_off.sql](db/005_reply_sign_off.sql), and [006_billing_environments.sql](db/006_billing_environments.sql) in order using the Neon SQL Editor for that branch and database. Add the production site origin to Neon Auth's trusted domains. Enable email/password signup and configure verification and mail delivery for the branch. See the [Neon Auth production checklist](https://neon.com/docs/auth/production-checklist).
+`ACTIONINBOX_DEMO_CODE` is no longer used; remove it from Vercel.
+
+Apply [002_workspace.sql](db/002_workspace.sql), [003_beta_usage.sql](db/003_beta_usage.sql), [004_analysis_preferences.sql](db/004_analysis_preferences.sql), [005_reply_sign_off.sql](db/005_reply_sign_off.sql), [006_billing_environments.sql](db/006_billing_environments.sql), and [007_billing_subscriptions.sql](db/007_billing_subscriptions.sql) in order using the Neon SQL Editor for that branch and database. Add the production site origin to Neon Auth's trusted domains. Enable email/password signup and configure verification and mail delivery for the branch. See the [Neon Auth production checklist](https://neon.com/docs/auth/production-checklist).
 
 Deploy the commit to Production after saving these settings. Vercel automatically builds pushes to its configured production branch when the Git integration is active. Verify with two independent accounts in separate browser sessions.
 
@@ -31,7 +33,7 @@ Deploy the commit to Production after saving these settings. Vercel automaticall
 
 Use Node.js 20.9 or newer and install dependencies with `npm ci`. Set the environment variables in an untracked `.env.local` pointing to a development Neon branch. Run `npm run dev` and visit http://localhost:3000/account.
 
-Run `npm run typecheck` and `npm run build` before deploying.
+Run `npm run typecheck`, `npm test` and `npm run build` before deploying. `npm test` covers deadline parsing in `src/lib/deadlines.test.ts`.
 
 ## Verify Stripe checkout
 
@@ -39,7 +41,11 @@ In Stripe's test environment, create an active product and fixed recurring price
 
 Sign in and open Account → Subscription. The app displays the price from Stripe. Continue to checkout, use test card 4242 4242 4242 4242 with a future expiry and any three-digit CVC, and finish the test payment. Confirm the return page says payment is confirmed and the subscription is active. Refresh to check persistence, then open Manage subscription. Also cancel a fresh checkout and confirm the cancellation message. Test mode moves no money.
 
-Subscription status is read directly from Stripe. The free beta workspace remains accessible to signed-in accounts, including the grading demo account.
+Subscription status is read directly from Stripe on the Account page. Webhooks also record it in `actioninbox.billing_subscriptions`, which the page falls back to if Stripe can't be reached. The free beta workspace remains accessible to all signed-in accounts.
+
+## Stripe webhook
+
+Apply `db/007_billing_subscriptions.sql`. In Stripe (live and test separately), add an endpoint at `https://<site>/api/stripe/webhook` listening for `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `customer.subscription.paused`, `customer.subscription.resumed` and `invoice.payment_failed`. Copy its signing secret into `STRIPE_WEBHOOK_SECRET` and redeploy. A restricted key needs read access to Subscriptions and Checkout Sessions. Until the secret is set, the endpoint answers 503 and nothing else changes.
 
 ## Switch checkout to live mode
 
