@@ -2,10 +2,11 @@
 
 import { useState, type FormEvent } from "react";
 import { createAuthClient } from "@neon/auth/next";
+import styles from "./account.module.css";
 
 const auth = createAuthClient();
 
-export function AccountForm({ email }: { email?: string }) {
+export function AccountForm({ email, name }: { email?: string; name?: string | null }) {
   const [signup, setSignup] = useState(false);
   const [recovery, setRecovery] = useState<"request" | "reset" | null>(null);
   const [verifyAddress, setVerifyAddress] = useState("");
@@ -107,10 +108,13 @@ export function AccountForm({ email }: { email?: string }) {
   return (
     <>
       {email ? (
-        <>
-          <p>Signed in as {email}</p>
-          <button type="button" disabled={busy} onClick={signOut}>Sign out</button>
-        </>
+        <div className={styles.profile}>
+          <span className={styles.avatar} aria-hidden="true">
+            {(name || email).trim().split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase()}
+          </span>
+          <div className={styles.identity}><strong>{name || "Your account"}</strong><span>{email}</span></div>
+          <button className={styles.secondary} type="button" disabled={busy} onClick={signOut}>Sign out</button>
+        </div>
       ) : verifyAddress ? (
         <form onSubmit={submit}>
           <fieldset disabled={busy}>
@@ -141,7 +145,7 @@ export function AccountForm({ email }: { email?: string }) {
           </fieldset>
         </form>
       )}
-      <p role="status">{message}</p>
+      {message && <p role="status">{message}</p>}
     </>
   );
 }
