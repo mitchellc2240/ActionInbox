@@ -1,6 +1,6 @@
 # ActionInbox
 
-The free beta turns pasted email or a screenshot into a summary, suggested tasks, and an editable draft reply. Accepted tasks appear on the calendar and can be prioritized. Plans and completion states are saved to the signed-in account. The beta allows 20 analyses per account and 200 across beta accounts per UTC day; failed analyses are not counted. An optional Stripe subscription supports development and does not gate any features.
+ActionInbox turns pasted email or a screenshot into a summary, suggested tasks, and an editable draft reply. Accepted tasks appear on the calendar and can be prioritized. Plans and completion states are saved to the signed-in account. Free includes 20 analyses per UTC calendar month, Plus ($5.99/month) includes 200, and Pro ($12.99/month) includes 500. The service retains a 200-analysis global daily capacity limit. Monthly allowances reset on the 1st, separately from the billing renewal date. Failed requests release their exact reservation, including across day/month boundaries. All plans include core features and AI preferences.
 
 ## Deploy the beta
 
@@ -41,7 +41,7 @@ In Stripe's test environment, create an active product and fixed recurring price
 
 Sign in and open Account → Subscription. The app displays the price from Stripe. Continue to checkout, use test card 4242 4242 4242 4242 with a future expiry and any three-digit CVC, and finish the test payment. Confirm the return page says payment is confirmed and the subscription is active. Refresh to check persistence, then open Manage subscription. Also cancel a fresh checkout and confirm the cancellation message. Test mode moves no money.
 
-Subscription status is read directly from Stripe on the Account page. Webhooks also record it in `actioninbox.billing_subscriptions`, which the page falls back to if Stripe can't be reached. The free beta workspace remains accessible to all signed-in accounts.
+Subscription access is verified server-side against Stripe, matching only configured Plus/Pro price IDs in the key’s mode. Existing supporters on STRIPE_PRICE_ID receive Plus without changing their subscription or price. If Stripe cannot be verified, analysis pauses instead of guessing a plan or consuming allowance. Webhooks also record subscription status for support. Saved plans remain accessible.
 
 ## Stripe webhook
 
@@ -52,3 +52,16 @@ Apply `db/007_billing_subscriptions.sql`. In Stripe (live and test separately), 
 Apply 006_billing_environments.sql before deploying the code that reads billing_customers_by_mode. This keeps existing test customers in the test environment and creates a separate live customer per user when needed.
 
 Copy the product to live mode in Stripe and use the new live price ID. Replace STRIPE_SECRET_KEY with a live secret key and STRIPE_PRICE_ID with that live recurring price ID in Vercel Production. Enable the customer portal in Stripe live mode. Redeploy, confirm the public account page displays the expected price and recurring terms, and confirm the checkout redirect uses a live session. Live checkout accepts real payments.
+
+
+## Monthly plans and personalization
+
+Run `db/008_personalization_and_monthly_usage.sql` after migrations 002–007, before deploying this release. It adds per-account JSON preferences, monthly usage, global daily capacity, and request reservations. It preserves existing usage counts. Changes to preferences apply to new analyses only.
+
+- `STRIPE_PRICE_ID`: existing USD $5.99/month recurring Plus price; existing supporters retain it.
+- `STRIPE_PRO_PRICE_ID`: USD $12.99/month recurring Pro price. Production defaults to the owner-supplied live price `price_1UhcFiAPIm553ka1F9jfd0yv`; test mode requires its own test Pro price.
+- Never put Stripe or OpenAI secrets in `NEXT_PUBLIC_` or browser variables.
+- In Stripe’s customer portal, enable payment method updates, cancellation, and subscription changes; allow both Plus and Pro products/prices. Switching plans opens a Stripe confirmation screen. If switching is not configured, the app falls back to Manage billing without creating a second subscription.
+- For restricted Stripe keys, allow reading Prices/Products/Subscriptions/Customers and creating Checkout Sessions/Billing Portal Sessions. Existing customer creation also needs Customers write.
+- Optional preferences include role context, recipient names, writing instructions, reply length, priority rules, time zone, numeric date format, and clearly labeled proposed dates for undated tasks.
+- The app does not advertise multiple preference profiles or batch processing; those are future features.

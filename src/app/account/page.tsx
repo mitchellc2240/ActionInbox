@@ -36,7 +36,7 @@ export default async function AccountPage({ searchParams }: {
         <main id="main" className={`container ${styles.auth}`}>
           <div className={styles.authIntro}>
             <h1>{signup ? "Create your free account" : "Welcome back"}</h1>
-            <p>{signup ? "Turn your next email into a summary, tasks and a draft reply. Free during the beta." : "Sign in to your ActionInbox workspace."}</p>
+            <p>{signup ? "Turn your next email into a summary, tasks and a draft reply. Includes 20 analyses per month on Free." : "Sign in to your ActionInbox workspace."}</p>
           </div>
           <section className={`${styles.card} ${styles.login}`} aria-label={signup ? "Create an account" : "Sign in"}>
             {auth ? <AccountForm initialMode={signup ? "signup" : "signin"} /> : <p>Account setup is in progress. Please check back shortly.</p>}
@@ -67,10 +67,11 @@ export default async function AccountPage({ searchParams }: {
             <section className={styles.card} aria-label="Your profile">
               <AccountForm email={user.email} name={user.name} />
             </section>
-            <div className={`${styles.card} ${styles.subscription}`}>
-              <Subscription userId={user.id} status={params.billing} sessionId={params.session_id} />
-            </div>
+
           </div>
+        </div>
+        <div className={`${styles.card} ${styles.subscription} ${styles.planSection}`}>
+          <Subscription userId={user.id} status={params.billing} sessionId={params.session_id} />
         </div>
         {supportLine}
       </main>

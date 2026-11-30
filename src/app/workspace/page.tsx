@@ -1,8 +1,11 @@
+import { monthlyUsage } from "@/lib/analysis-usage";
+import { accountPlan } from "@/lib/account-plan";
+import { planOptions } from "@/lib/plan-options";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getAuth } from "@/lib/auth";
-import { analysesUsedToday, dailyAnalysisLimit, getPlan, listPlans, plansPerPage, type SavedPlan } from "@/lib/workspace-db";
+import { getPlan, listPlans, plansPerPage, type SavedPlan } from "@/lib/workspace-db";
 import styles from "./workspace.module.css";
 import { EmailForm } from "./email-form";
 import { ReplyDraft } from "./reply-draft";
@@ -65,7 +68,7 @@ function PlanCard({ plan, open, today }: { plan: SavedPlan; open: boolean; today
             return <li key={task.index}>
               <div className={styles.taskText}>
                 <strong className={styles.taskTitle}>{task.title}</strong>
-                {deadline && <span className={styles.taskMeta}>Due {deadline}</span>}
+                {deadline && <span className={styles.taskMeta}>{task.deadline_suggested ? "Suggested date · " : "Due "}{deadline}</span>}
               </div>
               <TaskReview planId={plan.id} index={task.index} title={task.title} />
             </li>;
@@ -85,7 +88,7 @@ function PlanCard({ plan, open, today }: { plan: SavedPlan; open: boolean; today
               <div className={styles.taskText}>
                 <strong className={`${styles.taskTitle} ${done ? styles.done : ""}`}>{task.title}</strong>
                 <span className={styles.taskMeta}>
-                  {deadline && <span data-overdue={overdue || undefined}>{overdue ? "Overdue · " : "Due "}{deadline}</span>}
+                  {deadline && <span data-overdue={overdue || undefined}>{task.deadline_suggested ? "Suggested date · " : overdue ? "Overdue · " : "Due "}{deadline}</span>}
                   {task.priority && <span className={styles.priority} data-priority={task.priority}>{taskPriorities[task.priority]}</span>}
                 </span>
                 <TaskEditor planId={plan.id} index={task.index} dueDate={date} priority={task.priority} />
@@ -112,9 +115,10 @@ export default async function WorkspacePage({ searchParams }: {
   const requestedPage = typeof params.page === "string" ? Number(params.page) : 1;
   const page = Number.isSafeInteger(requestedPage) && requestedPage >= 1 && requestedPage <= 10_000 ? requestedPage : 1;
   const selected = typeof params.plan === "string" && planIdPattern.test(params.plan) ? params.plan : null;
-  const [plans, used, today] = await Promise.all([
+  const [plans, usage, currentPlan, today] = await Promise.all([
     listPlans(userId, query, page).catch(() => null),
-    analysesUsedToday(userId).catch(() => null),
+    monthlyUsage(userId).catch(() => null),
+    accountPlan(userId).catch(() => null),
     userToday(),
   ]);
   const visible = plans?.slice(0, plansPerPage) ?? [];
@@ -132,8 +136,8 @@ export default async function WorkspacePage({ searchParams }: {
         <p className={styles.subtitle}>Turn an email into a summary, next steps, and a draft reply.</p>
         <div className={styles.columns}>
           <section className={styles.panel} aria-label="Analyze an email">
-            {plans && process.env.OPENAI_API_KEY
-              ? <EmailForm remaining={used === null ? null : Math.max(0, dailyAnalysisLimit - used)} limit={dailyAnalysisLimit} />
+            {plans && currentPlan && usage && process.env.OPENAI_API_KEY
+              ? <EmailForm remaining={usage && currentPlan ? Math.max(0, planOptions[currentPlan.tier].limit - usage.used) : null} limit={currentPlan ? planOptions[currentPlan.tier].limit : 20} />
               : <p role="alert">Email analysis is temporarily unavailable. Try again shortly.</p>}
             <p id="analysis-note" className={styles.note}>
               Remove passwords and other private details first. Emails are sent to OpenAI for analysis and aren&apos;t stored;

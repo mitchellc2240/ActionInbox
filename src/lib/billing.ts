@@ -134,3 +134,8 @@ export async function storedSubscriptionState(customer: string, price: string): 
   if (rows.some((row) => !["canceled", "incomplete_expired"].includes(row.status))) return "needs_attention";
   return "none";
 }
+
+/** Public Stripe price IDs; keys remain server-only. */
+export function proPriceId() {
+  return process.env.STRIPE_PRO_PRICE_ID || (getBilling()?.livemode ? "price_1UhcFiAPIm553ka1F9jfd0yv" : undefined);
+}

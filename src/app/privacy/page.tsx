@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 };
 
 export default function Privacy() {
-  return <LegalPage title="Privacy Policy" updated="November 29, 2026">
+  return <LegalPage title="Privacy Policy" updated="November 30, 2026">
     <p>ActionInbox turns an email you paste or upload into a summary, tasks and a draft reply. This page explains what that involves for your data, in plain language.</p>
 
     <h2>What we collect</h2>
@@ -16,11 +16,12 @@ export default function Privacy() {
       <li><strong>Account details:</strong> your name, email address and password, handled by our authentication provider (Neon Auth). We never see your password.</li>
       <li><strong>Saved plans:</strong> the summary, tasks, deadlines, priorities, completion state and draft reply generated for each email you analyze.</li>
       <li><strong>Preferences:</strong> your summary length, task scope, reply tone and optional sign-off.</li>
-      <li><strong>Usage counts:</strong> how many analyses you run each day, to enforce daily limits.</li>
+      <li><strong>Usage counts:</strong> how many analyses you run each month, to enforce your plan allowance and service capacity limits.</li>
       <li><strong>Billing:</strong> if you subscribe, a link between your account and your Stripe customer record, plus subscription status. Card details go directly to Stripe and never reach ActionInbox.</li>
     </ul>
 
     <h2>What happens to the emails you submit</h2>
+    <p>Your saved AI preferences may include your role, name aliases, writing instructions, priority rules, and date settings. These are specific to your account and are sent with new analysis requests to personalize results.</p>
     <p>The text or screenshot you submit is sent to OpenAI to generate the analysis. ActionInbox asks OpenAI not to store the request, and does not save the original email text or screenshot itself. Only the generated plan is saved to your account. OpenAI may retain API data for a limited time for abuse monitoring under its own API policies.</p>
     <p>Please remove passwords, financial details and other sensitive information you don&apos;t need analyzed before submitting.</p>
 

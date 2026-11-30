@@ -62,7 +62,7 @@ export async function changeTask(planId: string, index: number, _previous: strin
     const session = auth && (await auth.getSession()).data;
     if (!session?.user) return "Sign in again to edit this task.";
     const changes = intent === "accept" ? { review: "accepted" as const }
-      : intent === "edit" ? { due_date: date ? String(date) : null, priority: isTaskPriority(priority) ? priority : null }
+      : intent === "edit" ? { deadline_suggested: false, due_date: date ? String(date) : null, priority: isTaskPriority(priority) ? priority : null }
       : null;
     const saved = await editSavedTask(session.user.id, planId, index, changes, intent === "accept" || intent === "decline");
     if (!saved) return "This task is no longer available.";

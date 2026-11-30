@@ -1,8 +1,12 @@
+import { personalizedDate, proposedDate } from "@/lib/personalized-dates";
+import { reserveAnalysis, releaseAnalysis } from "@/lib/analysis-usage";
+import { accountPlan } from "@/lib/account-plan";
+import { planOptions } from "@/lib/plan-options";
 import { resolveRequester } from "@/lib/requester";
 import { getAuth } from "@/lib/auth";
-import { getAnalysisPreferences, releaseAnalysis, reserveAnalysis, savePlan } from "@/lib/workspace-db";
+import { getAnalysisPreferences, savePlan } from "@/lib/workspace-db";
 import { applySignOff, preferenceInstructions } from "@/lib/analysis-preferences";
-import { calendarDate, localDate, validTimeZone } from "@/lib/deadlines";
+import { localDate, validTimeZone } from "@/lib/deadlines";
 
 const maxImageBytes = 3 * 1024 * 1024;
 const maxTextLength = 12000;
@@ -23,6 +27,7 @@ const instructions = [
   "Write a concise draft reply from the recipient to the sender that the user can review. Address the sender by name when it is known. End after the body without a closing, signature, or name placeholder. Avoid inventing facts, promises or availability.",
   "When given a screenshot, analyze only the readable email text. If the email is unreadable, say so in the summary and return no tasks or draft. Mention any important cropped or unreadable details.",
   "A request to reply only if there is a problem is conditional, not a required task. Omit it from tasks, even when implied follow-ups are enabled. Keep unconditional requests to confirm receipt as tasks when explicitly asked.",
+  "Set task priority to urgent, medium, or low based on the recipient’s priority rules and explicit urgency; use null when there is not enough evidence. Never manufacture an explicit deadline.",
   "Do not describe in the summary which items you left out of the tasks or why.",
 ];
 
@@ -41,8 +46,8 @@ const schema = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["title", "deadline"],
-        properties: { title: { type: "string" }, deadline: { type: ["string", "null"] } },
+        required: ["title", "deadline", "priority"],
+        properties: { title: { type: "string" }, deadline: { type: ["string", "null"] }, priority: { type: ["string", "null"], enum: ["urgent", "medium", "low", null] } },
       },
     },
   },
@@ -54,7 +59,7 @@ type ModelPlan = {
   assignment_title: string | null;
   assignment_deadline: string | null;
   assigned_by: string | null;
-  tasks: { title: string; deadline: string | null }[];
+  tasks: { title: string; deadline: string | null; priority: "urgent" | "medium" | "low" | null }[];
 };
 
 function isModelPlan(value: unknown): value is ModelPlan {
@@ -80,17 +85,19 @@ export async function POST(request: Request) {
   const auth = getAuth();
   if (!auth) return error("Accounts are unavailable.", 503);
   let userId: string;
+  let recipientName: string;
   try {
     const { data: session } = await auth.getSession();
     if (!session?.user) return error("Sign in to analyze an email.", 401);
     userId = session.user.id;
+    recipientName = session.user.name || "";
   } catch {
     return error("Could not verify your account. Try again shortly.", 503);
   }
 
   const form = await request.formData().catch(() => null);
   if (!form) return error("Could not read your submission.", 400);
-  const today = localDate(new Date(), validTimeZone(form.get("time_zone")));
+
 
   const pasted = form.get("text");
   const message = typeof pasted === "string" ? pasted.trim() : "";
@@ -111,13 +118,15 @@ export async function POST(request: Request) {
     content.push({ type: "input_text", text: message });
   }
 
-  let reserved = false;
+  let reservation: string | null = null;
   try {
-    const preferences = await getAnalysisPreferences(userId);
-    if (!await reserveAnalysis(userId)) {
-      return error("You've reached today's analysis limit. It resets at midnight UTC.", 429);
+    const [preferences, currentPlan] = await Promise.all([getAnalysisPreferences(userId), accountPlan(userId)]);
+    const today = localDate(new Date(), validTimeZone(preferences.time_zone || form.get("time_zone")));
+    const parseDate = (deadline: string | null) => personalizedDate(deadline, today, preferences.date_format);
+    reservation = await reserveAnalysis(userId, planOptions[currentPlan.tier].limit);
+    if (!reservation) {
+      return error("Your monthly allowance or the service's daily capacity has been reached. Check your plan in Account or try again later.", 429);
     }
-    reserved = true;
     const upstream = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
@@ -126,13 +135,13 @@ export async function POST(request: Request) {
         model: "gpt-5.4-mini",
         store: false,
         max_output_tokens: 2500,
-        instructions: [...instructions, ...preferenceInstructions(preferences)].join("\n"),
+        instructions: [...instructions, ...preferenceInstructions({ ...preferences, name_aliases: preferences.name_aliases || recipientName })].join("\n"),
         input: [{ role: "user", content }],
         text: { format: { type: "json_schema", name: "action_plan", strict: true, schema } },
       }),
     });
     if (!upstream.ok) {
-      await releaseAnalysis(userId);
+      await releaseAnalysis(userId, reservation);
       return error("Analysis is unavailable right now. This attempt wasn't counted. Try again shortly.", 502);
     }
     const result = await upstream.json();
@@ -141,10 +150,10 @@ export async function POST(request: Request) {
       ?.content?.find((item: { type: string }) => item.type === "output_text")?.text;
     const parsed: unknown = typeof output === "string" ? JSON.parse(output) : null;
     if (result.status !== "completed" || !isModelPlan(parsed)) {
-      await releaseAnalysis(userId);
+      await releaseAnalysis(userId, reservation);
       return error("Could not complete the analysis. Try a shorter or clearer email. This attempt wasn't counted.", 422);
     }
-    const overallDate = calendarDate(parsed.assignment_deadline, today);
+    const overallDate = parseDate(parsed.assignment_deadline);
     const plan = {
       ...parsed,
       assigned_by: resolveRequester(parsed),
@@ -152,14 +161,15 @@ export async function POST(request: Request) {
       reply_draft: applySignOff(parsed.reply_draft, preferences.reply_sign_off),
       tasks: parsed.tasks.slice(0, 8).map((task) => {
         const relativeToOverall = task.deadline && /^(?:before|by)\s+then$/i.test(task.deadline.trim());
-        const date = relativeToOverall ? overallDate : calendarDate(task.deadline, today);
-        return { ...task, ...(date && { due_date: date }), review: "pending" as const };
+        const date = relativeToOverall ? overallDate : parseDate(task.deadline);
+        const suggested = !task.deadline && preferences.undated_tasks === "suggest";
+        return { ...task, ...(date ? { due_date: date } : suggested ? { due_date: proposedDate(today, preferences.suggestion_days), deadline_suggested: true } : {}), review: "pending" as const };
       }),
     };
-    const id = await savePlan(userId, JSON.stringify(plan));
+    const id = await savePlan(userId, JSON.stringify(plan), reservation);
     return Response.json({ id });
   } catch {
-    if (reserved) await releaseAnalysis(userId).catch(() => undefined);
+    if (reservation) await releaseAnalysis(userId, reservation).catch(() => undefined);
     return error("Analysis did not finish. This attempt wasn't counted. Please try again.", 502);
   }
 }

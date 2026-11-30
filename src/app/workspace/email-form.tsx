@@ -124,7 +124,7 @@ export function EmailForm({ remaining, limit }: { remaining: number | null; limi
           <button type="submit" className={styles.primary} disabled={outOfAnalyses}>{busy ? "Analyzing…" : "Analyze email"}</button>
           {busy
             ? <span className={styles.muted} role="status">{progressSteps[step]}</span>
-            : remaining !== null && <span className={styles.muted}>{outOfAnalyses ? "Daily limit reached. It resets at midnight UTC." : `${remaining} of ${limit} analyses left today`}</span>}
+            : remaining !== null && <span className={styles.muted}>{outOfAnalyses ? "Monthly allowance reached. Compare plans in Account. Resets on the 1st (UTC)." : `${remaining} of ${limit} analyses left this month`}</span>}
         </div>
       </fieldset>
       {error && <p role="alert" className={styles.formError}>{error}</p>}

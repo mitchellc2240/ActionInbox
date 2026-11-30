@@ -4,7 +4,7 @@ import { Icon } from "@/components/icon";
 import { ProductPreview } from "@/components/product-preview";
 import { PublicHeader, SiteFooter } from "@/components/site-chrome";
 import { getAuth } from "@/lib/auth";
-import { publicPrice } from "@/lib/billing";
+import { planOptions } from "@/lib/plan-options";
 
 const features = [
   { icon: "sparkles" as const, number: "01", title: "Summaries that get to the point", text: "See who needs what, by when, and the context that matters, without rereading a long thread.", note: "The important details, at a glance." },
@@ -17,7 +17,7 @@ const steps = [
   { title: "Get it done", text: "Track tasks on your Calendar, check them off, and send the reply when it’s ready." },
 ];
 const faqs = [
-  { q: "Is ActionInbox free?", a: "Yes. Everything is free during the beta, with up to 20 analyses per day. An optional subscription supports development." },
+  { q: "Is ActionInbox free?", a: "Free includes 20 analyses per month. Plus is $5.99/month for 200, and Pro is $12.99/month for 500. All plans include summaries, tasks, Calendar, editable replies, and AI preferences." },
   { q: "What happens to the emails I paste?", a: "They’re sent to OpenAI to create your plan and aren’t stored by ActionInbox. Only the summary, tasks and draft are saved to your account, and you can delete them anytime." },
   { q: "Does ActionInbox read my inbox or send email?", a: "No. You choose exactly which email to analyze, and you send replies yourself. ActionInbox never connects to your inbox." },
   { q: "Can I cancel a subscription?", a: "Anytime, from your Account page. You keep it through the end of the period you paid for." },
@@ -29,7 +29,7 @@ export default async function Home() {
   const auth = getAuth();
   const session = auth ? (await auth.getSession()).data : null;
   if (session?.user) redirect("/workspace");
-  const price = await publicPrice();
+
 
   return <>
     <a className="skip-link" href="#main">Skip to content</a>
@@ -82,31 +82,22 @@ export default async function Home() {
 
       <section id="pricing" className="section container" aria-labelledby="pricing-heading">
         <div className="section-heading">
-          <div><p className="eyebrow">Pricing</p><h2 id="pricing-heading">Free while we’re in beta.</h2></div>
-          <p>Every feature is included at no cost.<br className="desktop-break" /> Subscribing is optional and helps ActionInbox grow.</p>
+          <div><p className="eyebrow">Pricing</p><h2 id="pricing-heading">A plan for your workload.</h2></div>
+          <p>Start free. Choose more analyses when you need them.</p>
         </div>
         <div className="pricing-grid">
-          <article className="price-card price-card-featured">
-            <h3>Beta</h3>
-            <p className="price-amount"><strong>$0</strong></p>
+          {Object.entries(planOptions).map(([key, plan]) => <article key={key} className={`price-card ${key === "plus" ? "price-card-featured" : ""}`}>
+            <h3>{plan.name}</h3>
+            <p className="price-amount"><strong>${plan.price.toFixed(2)}</strong><span> / month</span></p>
+            <p>{plan.description}</p>
             <ul>
-              <li><Icon name="check" />Summaries, tasks and reply drafts</li>
-              <li><Icon name="check" />Paste text or upload screenshots</li>
-              <li><Icon name="check" />Calendar, priorities and saved plans</li>
-              <li><Icon name="check" />20 analyses per day</li>
+              <li><Icon name="check" />{plan.limit} analyses per month</li>
+              <li><Icon name="check" />Summaries, tasks and editable replies</li>
+              <li><Icon name="check" />Text and screenshots</li>
+              <li><Icon name="check" />Calendar, priorities and AI preferences</li>
             </ul>
-            <Link className="button button-primary" href="/account?mode=signup">Create a free account</Link>
-          </article>
-          <article className="price-card">
-            <h3>Supporter</h3>
-            <p className="price-amount">{price ? <><strong>{price.amount}</strong><span> / {price.interval}</span></> : <strong>Optional</strong>}</p>
-            <ul>
-              <li><Icon name="check" />Everything in Beta</li>
-              <li><Icon name="check" />Supports new features and upkeep</li>
-              <li><Icon name="check" />Cancel anytime from your Account page</li>
-            </ul>
-            <Link className="button button-secondary" href="/account?mode=signup">Start free, upgrade later</Link>
-          </article>
+            <Link className={`button ${key === "plus" ? "button-primary" : "button-secondary"}`} href="/account?mode=signup">{key === "free" ? "Create a free account" : `Explore ${plan.name}`}</Link>
+          </article>)}
         </div>
       </section>
 

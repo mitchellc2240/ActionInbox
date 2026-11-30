@@ -11,79 +11,34 @@ export function database() {
 
 export async function getAnalysisPreferences(userId: string): Promise<AnalysisPreferences> {
   const [preferences] = await database()`
-    SELECT summary_length, task_scope, reply_tone, reply_sign_off
+    SELECT summary_length, task_scope, reply_tone, reply_sign_off, extra
     FROM actioninbox.analysis_preferences
     WHERE user_id = ${userId}
-  ` as AnalysisPreferences[];
-  return preferences ?? defaultPreferences;
+  ` as (AnalysisPreferences & { extra: Partial<AnalysisPreferences> })[];
+  if (!preferences) return defaultPreferences;
+  const { extra, ...saved } = preferences;
+  return { ...defaultPreferences, ...saved, ...extra };
 }
 
 export async function saveAnalysisPreferences(userId: string, preferences: AnalysisPreferences) {
   await database()`
-    INSERT INTO actioninbox.analysis_preferences (user_id, summary_length, task_scope, reply_tone, reply_sign_off)
-    VALUES (${userId}, ${preferences.summary_length}, ${preferences.task_scope}, ${preferences.reply_tone}, ${preferences.reply_sign_off})
+    INSERT INTO actioninbox.analysis_preferences (user_id, summary_length, task_scope, reply_tone, reply_sign_off, extra)
+    VALUES (${userId}, ${preferences.summary_length}, ${preferences.task_scope}, ${preferences.reply_tone}, ${preferences.reply_sign_off}, ${JSON.stringify(preferences)}::jsonb)
     ON CONFLICT (user_id) DO UPDATE SET
       summary_length = EXCLUDED.summary_length,
       task_scope = EXCLUDED.task_scope,
       reply_tone = EXCLUDED.reply_tone,
-      reply_sign_off = EXCLUDED.reply_sign_off
+      reply_sign_off = EXCLUDED.reply_sign_off, extra = EXCLUDED.extra
   `;
 }
 
-export const dailyAnalysisLimit = 20;
-
-export async function reserveAnalysis(userId: string) {
-  const rows = await database()`
-    WITH account_attempt AS (
-      INSERT INTO actioninbox.analysis_usage AS usage (user_id, usage_day, attempts)
-      VALUES (${userId}, (now() AT TIME ZONE 'UTC')::date, 1)
-      ON CONFLICT (user_id, usage_day) DO UPDATE SET attempts = usage.attempts + 1
-      WHERE usage.attempts < ${dailyAnalysisLimit}
-      RETURNING usage_day
-    )
-    INSERT INTO actioninbox.beta_usage AS usage (usage_day, attempts)
-    SELECT usage_day, 1 FROM account_attempt
-    ON CONFLICT (usage_day) DO UPDATE SET attempts = usage.attempts + 1
-    WHERE usage.attempts < 200
-    RETURNING attempts
-  `;
-  return rows.length === 1;
-}
-
-/** Gives back an attempt reserved by reserveAnalysis when the analysis did not produce a plan. */
-export async function releaseAnalysis(userId: string) {
-  await database()`
-    WITH account_release AS (
-      UPDATE actioninbox.analysis_usage
-      SET attempts = attempts - 1
-      WHERE user_id = ${userId} AND usage_day = (now() AT TIME ZONE 'UTC')::date AND attempts > 1
-      RETURNING usage_day
-    ), account_delete AS (
-      DELETE FROM actioninbox.analysis_usage
-      WHERE user_id = ${userId} AND usage_day = (now() AT TIME ZONE 'UTC')::date AND attempts = 1
-      RETURNING usage_day
-    ), released AS (
-      SELECT usage_day FROM account_release UNION ALL SELECT usage_day FROM account_delete
-    )
-    UPDATE actioninbox.beta_usage
-    SET attempts = attempts - 1
-    WHERE usage_day IN (SELECT usage_day FROM released) AND attempts > 1
-  `;
-}
-
-export async function analysesUsedToday(userId: string) {
+export async function savePlan(userId: string, result: string, reservation: string) {
   const [row] = await database()`
-    SELECT attempts FROM actioninbox.analysis_usage
-    WHERE user_id = ${userId} AND usage_day = (now() AT TIME ZONE 'UTC')::date
-  `;
-  return Number(row?.attempts ?? 0);
-}
-
-export async function savePlan(userId: string, result: string) {
-  const [row] = await database()`
-    INSERT INTO actioninbox.plans (user_id, result)
-    VALUES (${userId}, ${result}::jsonb)
-    RETURNING id
+    WITH saved AS (
+      INSERT INTO actioninbox.plans (user_id, result) VALUES (${userId}, ${result}::jsonb) RETURNING id
+    ), completed AS (
+      DELETE FROM actioninbox.analysis_reservations WHERE id = ${reservation}::uuid AND user_id = ${userId} AND EXISTS (SELECT 1 FROM saved)
+    ) SELECT id FROM saved
   `;
   return row.id as string;
 }
@@ -103,6 +58,7 @@ export type SavedPlan = {
       deadline: string | null;
       due_date?: string | null;
       priority?: TaskPriority | null;
+      deadline_suggested?: boolean;
       review?: "pending" | "accepted";
     } | null)[];
   };
@@ -174,7 +130,7 @@ export async function setTask(userId: string, planId: string, index: number, don
 }
 
 export async function editSavedTask(userId: string, planId: string, index: number,
-  changes: { review: "accepted" } | { due_date: string | null; priority: TaskPriority | null } | null,
+  changes: { review: "accepted" } | { due_date: string | null; priority: TaskPriority | null; deadline_suggested?: boolean } | null,
   reviewing: boolean,
 ) {
   const path = ["tasks", String(index)];

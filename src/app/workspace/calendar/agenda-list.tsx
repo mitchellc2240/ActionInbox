@@ -19,6 +19,7 @@ type AgendaTask = {
   date: string | null;
   deadline: string | null;
   priority?: TaskPriority | null;
+  deadlineSuggested?: boolean;
 };
 
 function taskKey(task: AgendaTask) {
@@ -33,6 +34,7 @@ function TaskRow({ task, selected, onSelect }: { task: AgendaTask; selected: boo
         onClick={onSelect} aria-expanded={selected} aria-controls={selected ? "calendar-task-details" : undefined}>
         <span>
           <span className={task.done ? styles.done : undefined}>{task.title}</span>
+          {task.deadlineSuggested && <span className={styles.muted}>Suggested date</span>}
           {task.assignedBy && <span className={styles.assignedBy}>Assigned by {task.assignedBy}</span>}
         </span>
         {task.priority && <span className={styles.priority} data-priority={task.priority}>{taskPriorities[task.priority]}</span>}
@@ -92,7 +94,7 @@ export function AgendaList({ dated, undated, today }: { dated: [string, AgendaTa
           </div>
           <p className={styles.muted}>
             From <Link href={`/workspace?plan=${selected.planId}#plan-${selected.planId}`}>{selected.planTitle ?? "Email plan"}</Link>
-            {selected.date && <> · Due {formatDueDate(selected.date)}</>}
+            {selected.date && <> · {selected.deadlineSuggested ? "Suggested date: " : "Due "}{formatDueDate(selected.date)}</>}
           </p>
           {selected.assignedBy && <p className={styles.muted}>Assigned by {selected.assignedBy}</p>}
           {!selected.date && selected.deadline && <p className={styles.note}>Email deadline: &ldquo;{selected.deadline}&rdquo;</p>}

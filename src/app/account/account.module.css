@@ -71,3 +71,21 @@
   .card button { min-height: 2.75rem; }
   .card button.link { min-height: 2rem; }
 }
+
+.advanced { border-top: 1px solid var(--line); padding-top: 1rem; }
+.advanced > summary { color: var(--green); font-weight: 650; cursor: pointer; }
+.advancedFields { display: grid; gap: 1rem; margin-top: 1rem; }
+.planSection { margin-top: 1.25rem; }
+.usage { display: grid; gap: .5rem; margin-block: 1.25rem; }
+.usage strong { font-size: .95rem; }
+.usage progress { width: 100%; height: .65rem; accent-color: var(--green); }
+.usage span { color: var(--muted); font-size: .85rem; }
+.compareHeading { margin-block: 1.75rem 1rem; font-size: 1.1rem; font-weight: 650; }
+.planGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.planCard { display: flex; flex-direction: column; gap: .75rem; min-width: 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: .7rem; }
+.planCard[data-current] { border: 2px solid var(--green); background: #f4f8f0; }
+.planCard h3 { font-size: 1.1rem; font-weight: 700; }
+.planPrice strong { font-size: 1.8rem; letter-spacing: -.04em; }
+.planPrice span, .planCard > p { font-size: .875rem; color: var(--muted); }
+.planCard ul { display: grid; gap: .5rem; padding-left: 1rem; font-size: .875rem; flex: 1; }
+@media (max-width: 700px) { .planGrid { grid-template-columns: minmax(0, 1fr); } }
