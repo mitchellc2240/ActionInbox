@@ -110,7 +110,7 @@ function PlanCard({ plan, open, today }: { plan: SavedPlan; open: boolean; today
 }
 
 export default async function WorkspacePage({ searchParams }: {
-  searchParams: Promise<{ q?: string | string[]; page?: string | string[]; plan?: string | string[]; view?: string | string[] }>;
+  searchParams: Promise<{ q?: string | string[]; page?: string | string[]; plan?: string | string[]; view?: string | string[]; new?: string | string[] }>;
 }) {
   const auth = getAuth();
   const { data: session } = auth ? await auth.getSession() : { data: null };
@@ -139,7 +139,7 @@ export default async function WorkspacePage({ searchParams }: {
 
   return (
     <>
-      <WorkspaceHeader email={session.user.email} current="workspace" />
+      <WorkspaceHeader email={session.user.email} name={session.user.name} current="workspace" />
       <main id="main" className={`container ${styles.workspace}`}>
         <h1>Your workspace</h1>
         <p className={styles.subtitle}>Turn an email into a summary, next steps, and a draft reply.</p>
@@ -148,7 +148,7 @@ export default async function WorkspacePage({ searchParams }: {
             {plans && currentPlan && usage && process.env.OPENAI_API_KEY
               ? <EmailForm remaining={usage && currentPlan ? Math.max(0, planOptions[currentPlan.tier].limit - usage.used) : null} limit={currentPlan ? planOptions[currentPlan.tier].limit : 20} />
               : <p role="alert">Email analysis is temporarily unavailable. Try again shortly.</p>}
-            <ManualTaskForm />
+            <ManualTaskForm initiallyOpen={params.new === "task"} />
             <p id="analysis-note" className={styles.note}>
               Remove passwords and other private details first. Emails are sent to OpenAI for analysis and aren&apos;t stored;
               only the resulting plan is saved to your account. <Link href="/privacy">Privacy</Link>

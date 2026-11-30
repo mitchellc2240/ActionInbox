@@ -14,6 +14,7 @@ function isTaskReference(planId: string, index: number) {
 
 function refreshTasks() {
   revalidatePath("/workspace");
+  revalidatePath("/overview");
   revalidatePath("/workspace/calendar");
 }
 
@@ -89,6 +90,7 @@ export async function updateReplyDraft(planId: string, _previous: { message: str
     return { message: "Could not save the draft. Try again shortly.", error: true };
   }
   revalidatePath("/workspace");
+  revalidatePath("/overview");
   return { message: "Draft saved.", error: false };
 }
 

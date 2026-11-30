@@ -28,7 +28,7 @@ export const dynamic = "force-dynamic";
 export default async function Home() {
   const auth = getAuth();
   const session = auth ? (await auth.getSession()).data : null;
-  if (session?.user) redirect("/workspace");
+  if (session?.user) redirect("/overview");
 
 
   return <>

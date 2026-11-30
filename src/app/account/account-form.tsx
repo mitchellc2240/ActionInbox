@@ -9,8 +9,8 @@ const auth = createAuthClient();
 
 type Message = { text: string; error: boolean };
 
-export function AccountForm({ email, name, initialMode = "signin", returnTo = "/workspace" }: {
-  email?: string; name?: string | null; initialMode?: "signin" | "signup"; returnTo?: "/workspace" | "/outlook/import";
+export function AccountForm({ email, name, initialMode = "signin", returnTo = "/overview" }: {
+  email?: string; name?: string | null; initialMode?: "signin" | "signup"; returnTo?: "/overview" | "/workspace" | "/outlook/import";
 }) {
   const [signup, setSignup] = useState(initialMode === "signup");
   const [showPassword, setShowPassword] = useState(false);

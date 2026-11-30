@@ -5,9 +5,9 @@ import { saveManualTask } from "./plan-actions";
 import { taskPriorities } from "@/lib/task-priorities";
 import styles from "./workspace.module.css";
 
-export function ManualTaskForm({ planId = null }: { planId?: string | null }) {
+export function ManualTaskForm({ planId = null, initiallyOpen = false }: { planId?: string | null; initiallyOpen?: boolean }) {
   const [result, action, pending] = useActionState(saveManualTask.bind(null, planId), { error: false, message: "" });
-  return <details className={styles.manualTask}>
+  return <details id={planId ? undefined : "new-task"} className={styles.manualTask} open={initiallyOpen || undefined}>
     <summary>{planId ? "+ Add a task" : "+ New task or plan"}</summary>
     <form action={action} onReset={(event) => event.preventDefault()}>
       <fieldset disabled={pending} className={styles.manualFields}>

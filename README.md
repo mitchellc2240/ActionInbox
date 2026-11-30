@@ -78,3 +78,8 @@ Your account name is displayed separately from optional aliases. Both are always
 The Pro Outlook integration uses Office.js ReadItem permissions and the Office dialog API, not mailbox OAuth. Install `/outlook-manifest.xml` following `/outlook/setup`. Only the selected email is read on a user click. It stays in client memory until a signed-in Pro user explicitly submits Analyze email. No email text is placed in URLs, browser storage, or a transfer database. The server checks Pro again before reserving an analysis. Cross-window messages are restricted to the app origin; all existing routes retain frame protections except the Outlook pages, which allow only self and named Outlook origins.
 
 Outlook setup requires sideloading (or Microsoft 365 admin deployment) and DialogApi 1.2 support. Manifest validation is not a substitute for testing in the actual Outlook host. Automatic mailbox monitoring remains outside this integration.
+
+
+## Daily brief and account navigation
+
+Apply `db/010_completion_history.sql` before deploying the overview release. Signed-in homepage visits and normal sign-ins now open `/overview`; the Outlook dialog keeps its own return destination. Overview, Workspace, Calendar, and Account share the same name-based initials Account link. The overview uses saved tasks and local calendar dates and makes no AI calls. Active accepted open tasks supply priorities and upcoming counts; pending suggestions and archived work are excluded from those counts. Completion timestamps are recorded on task changes, and undoing a completion removes its timestamp. Weekly progress includes dated completions from archived plans. Legacy completed tasks have no invented completion date and are shown separately. Weeks begin on Monday and include weekends.

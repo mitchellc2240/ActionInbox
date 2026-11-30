@@ -230,3 +230,12 @@ input.planSelect { width: 1.1rem; height: 1.1rem; margin-top: 1.3rem; accent-col
 .manualFields { display: grid; gap: .75rem; margin-top: 1rem; min-width: 0; }
 .manualFields label { display: grid; gap: .3rem; font-size: .875rem; }
 .manualFields :is(input, select, textarea) { width: 100%; padding: .6rem; border: 1px solid var(--line); border-radius: .4rem; background: white; }
+
+.accountIcon { order: 3; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; flex-shrink: 0; border-radius: 50%; background: #e3ecdd; color: var(--green); font-size: .85rem; font-weight: 700; text-decoration: none; }
+.accountIcon:hover { background: #d4e3ca; }
+.accountIcon[aria-current="page"] { outline: 2px solid var(--green); outline-offset: 3px; }
+@media (min-width: 700px) {
+  .header { flex-wrap: nowrap; }
+  .tabs { order: 1; width: auto; margin-left: auto; }
+}
+@media (max-width: 699px) { .accountIcon { order: 0; } }

@@ -70,7 +70,7 @@ export default async function CalendarPage({ searchParams }: {
 
   return (
     <>
-      <WorkspaceHeader email={session.user.email} current="calendar" />
+      <WorkspaceHeader email={session.user.email} name={session.user.name} current="calendar" />
       <main id="main" className={`container ${styles.workspace}`}>
         <h1>Calendar</h1>
         <p className={styles.subtitle}>Due dates for the tasks you&apos;ve accepted.</p>

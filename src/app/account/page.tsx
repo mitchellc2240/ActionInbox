@@ -49,7 +49,7 @@ export default async function AccountPage({ searchParams }: {
 
   return (
     <>
-      <WorkspaceHeader email={user.email} current="account" />
+      <WorkspaceHeader email={user.email} name={user.name} current="account" />
       <main id="main" className={`container ${styles.account}`}>
         <div className={styles.heading}>
           <h1>Account</h1>

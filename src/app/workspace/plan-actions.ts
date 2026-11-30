@@ -19,6 +19,7 @@ export async function bulkArchive(_previous: PlanActionResult, form: FormData): 
     if (!user) return { error: true, message: "Sign in again to update your plans." };
     const count = await archivePlans(user.id, ids as string[], intent === "archive");
     revalidatePath("/workspace");
+  revalidatePath("/overview");
     revalidatePath("/workspace/calendar");
     return { error: false, message: `${count} ${count === 1 ? "plan" : "plans"} ${intent === "archive" ? "archived" : "restored"}.` };
   } catch { return { error: true, message: "Could not update plans. Try again." }; }
@@ -45,6 +46,7 @@ export async function saveManualTask(planId: string | null, _previous: PlanActio
     }
   } catch { return { error: true, message: "Could not save the task. Try again." }; }
   revalidatePath("/workspace");
+  revalidatePath("/overview");
   revalidatePath("/workspace/calendar");
   redirect(`/workspace?plan=${savedId}#plan-${savedId}`);
 }

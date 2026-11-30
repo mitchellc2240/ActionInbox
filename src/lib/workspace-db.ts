@@ -99,12 +99,12 @@ export async function getPlan(userId: string, planId: string) {
   return plan ? withRequester(plan) : null;
 }
 
-export async function listTaskPlans(userId: string) {
+export async function listTaskPlans(userId: string, includeArchived = false) {
   const plans = await database()`
-    SELECT id, result->>'assignment_title' AS title, result->>'assigned_by' AS assigned_by, result->>'summary' AS summary, result->>'reply_draft' AS reply_draft, result->'tasks' AS tasks, completed,
+    SELECT id, result->>'assignment_title' AS title, result->>'assigned_by' AS assigned_by, result->>'summary' AS summary, result->>'reply_draft' AS reply_draft, result->'tasks' AS tasks, completed, completed_at, archived_at::text,
       (created_at AT TIME ZONE 'UTC')::date::text AS saved_on
     FROM actioninbox.plans
-    WHERE user_id = ${userId} AND archived_at IS NULL
+    WHERE user_id = ${userId} AND (${includeArchived} OR archived_at IS NULL)
     ORDER BY created_at DESC, id DESC
   ` as {
     id: string;
@@ -114,6 +114,8 @@ export async function listTaskPlans(userId: string) {
     reply_draft: string;
     tasks: SavedPlan["result"]["tasks"];
     completed: SavedPlan["completed"];
+    completed_at: Record<string, string>;
+    archived_at: string | null;
     saved_on: string;
   }[];
   return plans.map((plan) => ({ ...plan, assigned_by: resolveRequester(plan) }));
@@ -122,7 +124,10 @@ export async function listTaskPlans(userId: string) {
 export async function setTask(userId: string, planId: string, index: number, done: boolean) {
   const rows = await database()`
     UPDATE actioninbox.plans
-    SET completed = jsonb_set(completed, ARRAY[${String(index)}]::text[], to_jsonb(${done}::boolean))
+    SET completed = jsonb_set(completed, ARRAY[${String(index)}]::text[], to_jsonb(${done}::boolean)),
+        completed_at = CASE WHEN ${done}::boolean THEN
+          jsonb_set(completed_at, ARRAY[${String(index)}]::text[], CASE WHEN completed->>${String(index)} = 'true' AND completed_at ? ${String(index)} THEN completed_at->${String(index)} ELSE to_jsonb(now()) END)
+          ELSE completed_at - ${String(index)}::text END
     WHERE user_id = ${userId} AND id = ${planId}::uuid
       AND jsonb_typeof(result->'tasks'->${index}::integer) = 'object'
       AND (result->'tasks'->${index}::integer->>'review') IS DISTINCT FROM 'pending'
@@ -143,7 +148,8 @@ export async function editSavedTask(userId: string, planId: string, index: numbe
           CASE WHEN ${remove}::boolean THEN 'null'::jsonb
                ELSE (result #> ${path}::text[]) || ${JSON.stringify(changes)}::jsonb
           END),
-        completed = CASE WHEN ${remove}::boolean THEN completed - ${String(index)}::text ELSE completed END
+        completed = CASE WHEN ${remove}::boolean THEN completed - ${String(index)}::text ELSE completed END,
+        completed_at = CASE WHEN ${remove}::boolean THEN completed_at - ${String(index)}::text ELSE completed_at END
     WHERE user_id = ${userId} AND id = ${planId}::uuid
       AND jsonb_typeof(result #> ${path}::text[]) = 'object'
       AND (COALESCE(result #>> (${path}::text[] || 'review'::text), '') = 'pending') = ${reviewing}::boolean
