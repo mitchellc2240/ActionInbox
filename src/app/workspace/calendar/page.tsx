@@ -92,6 +92,7 @@ export default async function CalendarPage({ searchParams }: {
                     {selectedMonth !== "2999-12" && <Link href={calendarHref(monthKey(new Date(Date.UTC(year, monthIndex + 1, 1))), activeFilter)} aria-label="Next month">→</Link>}
                   </nav>
                 </div>
+                <div className={calendar.monthScroll} tabIndex={0} role="region" aria-label={`${monthName} task calendar`}>
                 <div className={calendar.grid}>
                   {weekdays.map((day) => <div key={day} className={calendar.weekday} aria-hidden="true">{day}</div>)}
                   {Array.from({ length: first.getUTCDay() }, (_, index) => <div key={`blank-${index}`} aria-hidden="true" />)}
@@ -101,14 +102,25 @@ export default async function CalendarPage({ searchParams }: {
                     const due = byDate.get(date);
                     const isToday = date === today;
                     const label = `${formatCalendarDate(new Date(`${date}T00:00:00Z`), { weekday: "long", month: "long", day: "numeric" })}${isToday ? ", today" : ""}`;
-                    return due?.length ? (
-                      <a key={date} href={`#tasks-${date}`} className={calendar.day} data-today={isToday || undefined}
-                        aria-current={isToday ? "date" : undefined}
-                        aria-label={`${label}, ${due.length} ${due.length === 1 ? "task" : "tasks"}`}>
-                        <span>{day}</span><small>{due.length}</small>
-                      </a>
-                    ) : <div key={date} className={calendar.day} data-today={isToday || undefined} aria-label={isToday ? label : undefined}>{day}</div>;
+                    return (
+                      <div key={date} className={calendar.day} data-today={isToday || undefined} aria-label={label}>
+                        <div className={calendar.dayHeader}>
+                          <span aria-current={isToday ? "date" : undefined}>{day}</span>
+                          {!!due?.length && <a href={`#tasks-${date}`} aria-label={`${label}, ${due.length} tasks`}><small>{due.length}</small></a>}
+                        </div>
+                        {!!due?.length && <ul className={calendar.dayTasks}>
+                          {due.map((task) => <li key={`${task.planId}-${task.index}`}>
+                            <Link href={`/workspace?plan=${task.planId}#plan-${task.planId}`}
+                              className={calendar.dayTask} data-done={task.done || undefined} data-priority={task.priority || undefined}
+                              title={`${task.title}${task.assignedBy ? ` · Assigned by ${task.assignedBy}` : ""}${task.done ? " · Completed" : ""}`}>
+                              {task.done ? "✓ " : ""}{task.title}
+                            </Link>
+                          </li>)}
+                        </ul>}
+                      </div>
+                    );
                   })}
+                </div>
                 </div>
               </section>
               <section className={`${styles.panel} ${calendar.section}`} aria-labelledby="tasks-heading">
