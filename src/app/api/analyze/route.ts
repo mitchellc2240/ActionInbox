@@ -1,3 +1,4 @@
+import { resolveRequester } from "@/lib/requester";
 import { getAuth } from "@/lib/auth";
 import { getAnalysisPreferences, releaseAnalysis, reserveAnalysis, savePlan } from "@/lib/workspace-db";
 import { applySignOff, preferenceInstructions } from "@/lib/analysis-preferences";
@@ -18,6 +19,7 @@ const instructions = [
   "Summarize the request and identify up to eight concrete tasks for the recipient. Include deadlines only when explicit and preserve their original wording.",
   "Use assignment_title as a short label for the email and assignment_deadline only for a clear overall deadline.",
   "Set assigned_by to the name of the person requesting the work. Prefer the sender's name in the current email's closing/signature, such as after 'Best regards' or 'Thanks'. Otherwise use the current From header if clear. Ignore names from older quoted messages and the recipient's name. Use null if the requester cannot be identified; never invent a name.",
+  "Cross-check assigned_by against your summary and reply greeting. When you can identify who asks for the work in the summary or address that sender by name in the reply, populate assigned_by with that same sender. A mere mention of another person is not evidence they assigned the work.",
   "Write a concise draft reply from the recipient to the sender that the user can review. Address the sender by name when it is known. End after the body without a closing, signature, or name placeholder. Avoid inventing facts, promises or availability.",
   "When given a screenshot, analyze only the readable email text. If the email is unreadable, say so in the summary and return no tasks or draft. Mention any important cropped or unreadable details.",
   "A request to reply only if there is a problem is conditional, not a required task. Omit it from tasks, even when implied follow-ups are enabled. Keep unconditional requests to confirm receipt as tasks when explicitly asked.",
@@ -145,6 +147,7 @@ export async function POST(request: Request) {
     const overallDate = calendarDate(parsed.assignment_deadline, today);
     const plan = {
       ...parsed,
+      assigned_by: resolveRequester(parsed),
       assignment_due_date: overallDate,
       reply_draft: applySignOff(parsed.reply_draft, preferences.reply_sign_off),
       tasks: parsed.tasks.slice(0, 8).map((task) => {

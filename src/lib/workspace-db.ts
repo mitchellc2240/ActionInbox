@@ -1,3 +1,4 @@
+import { resolveRequester } from "./requester";
 import { neon } from "@neondatabase/serverless";
 import { defaultPreferences, type AnalysisPreferences } from "./analysis-preferences";
 import type { TaskPriority } from "./task-priorities";
@@ -108,10 +109,14 @@ export type SavedPlan = {
   completed: Record<string, boolean>;
 };
 
+function withRequester(plan: SavedPlan): SavedPlan {
+  return { ...plan, result: { ...plan.result, assigned_by: resolveRequester(plan.result) } };
+}
+
 export const plansPerPage = 25;
 
 export async function listPlans(userId: string, query: string, page: number) {
-  return await database()`
+  const plans = await database()`
     SELECT id, result, completed, (created_at AT TIME ZONE 'UTC')::date::text AS saved_on
     FROM actioninbox.plans
     WHERE user_id = ${userId}
@@ -124,6 +129,7 @@ export async function listPlans(userId: string, query: string, page: number) {
     ORDER BY created_at DESC, id DESC
     LIMIT ${plansPerPage + 1} OFFSET ${(page - 1) * plansPerPage}
   ` as SavedPlan[];
+  return plans.map(withRequester);
 }
 
 export async function getPlan(userId: string, planId: string) {
@@ -132,12 +138,12 @@ export async function getPlan(userId: string, planId: string) {
     FROM actioninbox.plans
     WHERE user_id = ${userId} AND id = ${planId}::uuid
   ` as SavedPlan[];
-  return plan ?? null;
+  return plan ? withRequester(plan) : null;
 }
 
 export async function listTaskPlans(userId: string) {
-  return await database()`
-    SELECT id, result->>'assignment_title' AS title, result->>'assigned_by' AS assigned_by, result->'tasks' AS tasks, completed,
+  const plans = await database()`
+    SELECT id, result->>'assignment_title' AS title, result->>'assigned_by' AS assigned_by, result->>'summary' AS summary, result->>'reply_draft' AS reply_draft, result->'tasks' AS tasks, completed,
       (created_at AT TIME ZONE 'UTC')::date::text AS saved_on
     FROM actioninbox.plans
     WHERE user_id = ${userId}
@@ -146,10 +152,13 @@ export async function listTaskPlans(userId: string) {
     id: string;
     title: string | null;
     assigned_by: string | null;
+    summary: string;
+    reply_draft: string;
     tasks: SavedPlan["result"]["tasks"];
     completed: SavedPlan["completed"];
     saved_on: string;
   }[];
+  return plans.map((plan) => ({ ...plan, assigned_by: resolveRequester(plan) }));
 }
 
 export async function setTask(userId: string, planId: string, index: number, done: boolean) {
