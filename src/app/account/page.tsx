@@ -67,11 +67,13 @@ export default async function AccountPage({ searchParams }: {
             <section className={styles.card} aria-label="Your profile">
               <AccountForm email={user.email} name={user.name} />
             </section>
-
+            <div className={`${styles.card} ${styles.subscription}`}>
+              <Subscription userId={user.id} status={params.billing} sessionId={params.session_id} />
+            </div>
           </div>
         </div>
         <div className={`${styles.card} ${styles.subscription} ${styles.planSection}`}>
-          <Subscription userId={user.id} status={params.billing} sessionId={params.session_id} />
+          <Subscription userId={user.id} view="comparison" />
         </div>
         {supportLine}
       </main>

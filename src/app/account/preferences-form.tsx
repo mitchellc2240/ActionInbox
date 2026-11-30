@@ -18,7 +18,7 @@ export function PreferencesForm({ preferences }: { preferences: AnalysisPreferen
   const [changed, setChanged] = useState(false);
 
   return (
-    <form action={action} onSubmit={() => setChanged(false)}>
+    <form action={action} onReset={(event) => event.preventDefault()} onSubmit={() => setChanged(false)}>
       <fieldset disabled={pending}>
         {(["summary_length", "task_scope", "reply_tone", "reply_length"] as const).map((key) => (
           <label key={key}>

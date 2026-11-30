@@ -1,3 +1,4 @@
+import { cache } from "react";
 import Link from "next/link";
 import { accountPlan } from "@/lib/account-plan";
 import { monthlyUsage } from "@/lib/analysis-usage";
@@ -6,7 +7,7 @@ import { planOptions } from "@/lib/plan-options";
 import { BillingForm } from "./billing-form";
 import styles from "./account.module.css";
 
-export async function Subscription({ userId, status, sessionId }: { userId: string; status?: string; sessionId?: string }) {
+const loadSubscription = cache(async (userId: string) => {
   const billing = getBilling();
   const [current, usage] = await Promise.all([accountPlan(userId).catch(() => null), monthlyUsage(userId).catch(() => null)]);
   const pro = proPriceId();
@@ -17,15 +18,21 @@ export async function Subscription({ userId, status, sessionId }: { userId: stri
       return price.livemode === billing.livemode && price.currency === "usd" && price.unit_amount === (index === 0 ? 599 : 1299) && price.recurring?.interval === "month" && price.recurring.interval_count === 1;
     } catch { return false; }
   }));
+  return { billing, current, usage, availability };
+});
+
+export async function Subscription({ userId, status, sessionId, view = "current" }: { userId: string; status?: string; sessionId?: string; view?: "current" | "comparison" }) {
+  const { billing, current, usage, availability } = await loadSubscription(userId);
   let paid = false;
-  if (status === "success" && sessionId?.startsWith("cs_") && billing) {
+  if (view === "current" && status === "success" && sessionId?.startsWith("cs_") && billing) {
     try {
       const customer = await findCustomer(userId, billing.livemode);
       const checkout = await billing.stripe.checkout.sessions.retrieve(sessionId);
       paid = checkout.customer === customer && checkout.client_reference_id === userId && checkout.status === "complete" && checkout.payment_status === "paid";
     } catch { /* The current subscription remains the source of access. */ }
   }
-  return <section id="subscription" aria-labelledby="subscription-heading">
+  return <section id={view === "current" ? "subscription" : "compare-plans"} aria-labelledby={view === "current" ? "subscription-heading" : "compare-heading"}>
+    {view === "current" ? <>
     <div className={styles.cardHeader}>
       <h2 id="subscription-heading">Your current plan</h2>
       {current && <span className={styles.badge} data-state={current.tier === "free" ? "none" : "active"}>{planOptions[current.tier].name}</span>}
@@ -48,7 +55,8 @@ export async function Subscription({ userId, status, sessionId }: { userId: stri
     {status === "canceled" && <p role="status">Checkout canceled. Nothing was charged.</p>}
     {status === "unavailable" && <p role="alert">Could not open billing. Please try again shortly.</p>}
     {status === "manage" && <p role="status">Manage your plan in Stripe. If switching plans is unavailable there, contact support.</p>}
-    <h3 className={styles.compareHeading}>Compare plans</h3>
+    </> : <>
+    <h2 id="compare-heading">Compare plans</h2>
     <div className={styles.planGrid}>
       {Object.entries(planOptions).map(([key, plan]) => {
         const tier = key as keyof typeof planOptions;
@@ -66,5 +74,6 @@ export async function Subscription({ userId, status, sessionId }: { userId: stri
       })}
     </div>
     <p className={styles.terms}>Paid plans renew monthly until canceled. Cancel in Manage billing. Existing $5.99 supporters receive Plus at their current price. Upgrades are confirmed in Stripe before payment. See <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy</Link>.</p>
+    </>}
   </section>;
 }

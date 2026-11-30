@@ -81,7 +81,7 @@
 .usage progress { width: 100%; height: .65rem; accent-color: var(--green); }
 .usage span { color: var(--muted); font-size: .85rem; }
 .compareHeading { margin-block: 1.75rem 1rem; font-size: 1.1rem; font-weight: 650; }
-.planGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.planGrid { margin-top: 1rem; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
 .planCard { display: flex; flex-direction: column; gap: .75rem; min-width: 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: .7rem; }
 .planCard[data-current] { border: 2px solid var(--green); background: #f4f8f0; }
 .planCard h3 { font-size: 1.1rem; font-weight: 700; }
