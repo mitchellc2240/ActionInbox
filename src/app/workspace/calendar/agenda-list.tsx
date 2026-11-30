@@ -12,6 +12,7 @@ import calendar from "./calendar.module.css";
 type AgendaTask = {
   planId: string;
   planTitle: string | null;
+  assignedBy: string | null;
   index: number;
   title: string;
   done: boolean;
@@ -30,7 +31,10 @@ function TaskRow({ task, selected, onSelect }: { task: AgendaTask; selected: boo
       <TaskCheckbox planId={task.planId} index={task.index} title={task.title} done={task.done} />
       <button type="button" className={calendar.taskName} id={`task-${taskKey(task)}`}
         onClick={onSelect} aria-expanded={selected} aria-controls={selected ? "calendar-task-details" : undefined}>
-        <span className={task.done ? styles.done : undefined}>{task.title}</span>
+        <span>
+          <span className={task.done ? styles.done : undefined}>{task.title}</span>
+          {task.assignedBy && <span className={styles.assignedBy}>Assigned by {task.assignedBy}</span>}
+        </span>
         {task.priority && <span className={styles.priority} data-priority={task.priority}>{taskPriorities[task.priority]}</span>}
       </button>
     </li>
@@ -90,6 +94,7 @@ export function AgendaList({ dated, undated, today }: { dated: [string, AgendaTa
             From <Link href={`/workspace?plan=${selected.planId}#plan-${selected.planId}`}>{selected.planTitle ?? "Email plan"}</Link>
             {selected.date && <> · Due {formatDueDate(selected.date)}</>}
           </p>
+          {selected.assignedBy && <p className={styles.muted}>Assigned by {selected.assignedBy}</p>}
           {!selected.date && selected.deadline && <p className={styles.note}>Email deadline: &ldquo;{selected.deadline}&rdquo;</p>}
           <TaskEditor key={selectedKey} planId={selected.planId} index={selected.index} dueDate={selected.date}
             priority={selected.priority} expanded />

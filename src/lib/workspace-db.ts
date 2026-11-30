@@ -92,6 +92,7 @@ export type SavedPlan = {
   saved_on: string;
   result: {
     assignment_title: string | null;
+    assigned_by?: string | null;
     summary: string;
     assignment_deadline?: string | null;
     assignment_due_date?: string | null;
@@ -136,7 +137,7 @@ export async function getPlan(userId: string, planId: string) {
 
 export async function listTaskPlans(userId: string) {
   return await database()`
-    SELECT id, result->>'assignment_title' AS title, result->'tasks' AS tasks, completed,
+    SELECT id, result->>'assignment_title' AS title, result->>'assigned_by' AS assigned_by, result->'tasks' AS tasks, completed,
       (created_at AT TIME ZONE 'UTC')::date::text AS saved_on
     FROM actioninbox.plans
     WHERE user_id = ${userId}
@@ -144,6 +145,7 @@ export async function listTaskPlans(userId: string) {
   ` as {
     id: string;
     title: string | null;
+    assigned_by: string | null;
     tasks: SavedPlan["result"]["tasks"];
     completed: SavedPlan["completed"];
     saved_on: string;

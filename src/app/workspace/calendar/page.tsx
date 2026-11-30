@@ -38,7 +38,7 @@ export default async function CalendarPage({ searchParams }: {
   const monthName = formatCalendarDate(first, { month: "long", year: "numeric" });
   const dayCount = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
   const tasks = (plans ?? []).flatMap((plan) => plan.tasks.flatMap((task, index) => task && task.review !== "pending" ? [{
-    title: task.title, priority: task.priority, index, planId: plan.id, planTitle: plan.title, done: Boolean(plan.completed[index]),
+    title: task.title, priority: task.priority, index, planId: plan.id, planTitle: plan.title, assignedBy: plan.assigned_by, done: Boolean(plan.completed[index]),
     date: taskDueDate(task, plan.saved_on),
     deadline: task.due_date === null ? null : task.deadline,
   }] : []));

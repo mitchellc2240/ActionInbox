@@ -14,7 +14,6 @@ export function EmailForm({ remaining, limit }: { remaining: number | null; limi
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState(0);
-  const [inputMode, setInputMode] = useState<"text" | "image">("text");
   const [text, setText] = useState("");
   const [image, setImage] = useState<File | null>(null);
   const [preview, setPreview] = useState("");
@@ -40,10 +39,10 @@ export function EmailForm({ remaining, limit }: { remaining: number | null; limi
     if (!imageTypes.includes(file.type)) return setError("Use a PNG, JPEG or WebP screenshot.");
     if (file.size > maxImageBytes) return setError("Choose a screenshot under 3 MB.");
     setImage(file);
-    setInputMode("image");
   }
 
   function pasteImage(event: ClipboardEvent) {
+    if (busy) return;
     const file = [...event.clipboardData.files].find((item) => imageTypes.includes(item.type));
     if (!file) return;
     event.preventDefault();
@@ -53,6 +52,7 @@ export function EmailForm({ remaining, limit }: { remaining: number | null; limi
   function drop(event: DragEvent) {
     event.preventDefault();
     setDragging(false);
+    if (busy) return;
     chooseImage(event.dataTransfer.files[0]);
   }
 
@@ -61,11 +61,10 @@ export function EmailForm({ remaining, limit }: { remaining: number | null; limi
     setError("");
     const body = new FormData();
     body.set("time_zone", Intl.DateTimeFormat().resolvedOptions().timeZone);
-    if (inputMode === "text") {
+    if (!image) {
       if (!text.trim()) return setError("Paste the email text first.");
       body.set("text", text);
     } else {
-      if (!image) return setError("Choose, drop or paste a screenshot first.");
       body.set("image", image);
     }
     setBusy(true);
@@ -90,11 +89,10 @@ export function EmailForm({ remaining, limit }: { remaining: number | null; limi
     <form onSubmit={submit} onPaste={pasteImage} aria-describedby="analysis-note">
       <fieldset disabled={busy}>
         <legend>Analyze an email</legend>
-        <div className={styles.segmented} role="group" aria-label="Input type">
-          <button type="button" aria-pressed={inputMode === "text"} onClick={() => setInputMode("text")}>Paste email</button>
-          <button type="button" aria-pressed={inputMode === "image"} onClick={() => setInputMode("image")}>Screenshot</button>
-        </div>
-        {inputMode === "text" ? (
+        <div className={styles.inputArea} data-dragging={dragging || undefined}
+          onDragOver={(event) => { event.preventDefault(); if (!busy) setDragging(true); }}
+          onDragLeave={() => setDragging(false)} onDrop={drop}>
+        {!image ? (
           <div>
             <textarea aria-label="Email text" name="text" rows={9} value={text}
               onChange={(event) => setText(event.target.value.slice(0, maxText))}
@@ -105,20 +103,23 @@ export function EmailForm({ remaining, limit }: { remaining: number | null; limi
             </p>
           </div>
         ) : (
-          <div className={styles.dropZone} data-dragging={dragging || undefined}
-            onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
-            onDragLeave={() => setDragging(false)} onDrop={drop}>
+          <div className={styles.dropZone}>
             {preview ? <img src={preview} alt="Screenshot to analyze" className={styles.previewImage} /> : null}
-            <p>{image ? image.name : "Drop a screenshot here, paste one with Ctrl+V, or"}</p>
+            <p>{image.name}</p>
             <div className={styles.controlRow}>
-              <button type="button" onClick={() => fileInput.current?.click()}>{image ? "Choose a different file" : "Choose a file"}</button>
-              {image && <button type="button" onClick={() => setImage(null)}>Remove</button>}
+              <button type="button" onClick={() => fileInput.current?.click()}>Replace screenshot</button>
+              <button type="button" onClick={() => setImage(null)}>Remove screenshot</button>
             </div>
-            <input ref={fileInput} className={styles.visuallyHidden} type="file" accept={imageTypes.join(",")} tabIndex={-1}
-              aria-label="Screenshot file" onChange={(event) => { chooseImage(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} />
-            <p className={styles.hint}>PNG, JPEG or WebP, up to 3 MB.</p>
+            {text.trim() && <p className={styles.hint}>Screenshot selected. Remove it to use your pasted text.</p>}
           </div>
         )}
+        </div>
+        {!image && <div className={styles.controlRow}>
+          <button type="button" onClick={() => fileInput.current?.click()}>Attach screenshot</button>
+          <span className={styles.hint}>Or paste or drop one above. Up to 3 MB.</span>
+        </div>}
+        <input ref={fileInput} className={styles.visuallyHidden} type="file" accept={imageTypes.join(",")} tabIndex={-1}
+          aria-label="Screenshot file" onChange={(event) => { chooseImage(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} />
         <div className={styles.submitRow}>
           <button type="submit" className={styles.primary} disabled={outOfAnalyses}>{busy ? "Analyzing…" : "Analyze email"}</button>
           {busy

@@ -113,16 +113,6 @@
 .controlRow { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 
 /* Email form */
-.segmented {
-  display: inline-flex;
-  justify-self: start;
-  padding: .2rem;
-  border: 1px solid var(--line);
-  border-radius: .6rem;
-  background: var(--paper);
-}
-.panel .segmented button { border-color: transparent; background: transparent; color: var(--muted); }
-.panel .segmented button[aria-pressed="true"] { border-color: var(--line); background: white; color: var(--green); box-shadow: 0 1px 2px #1d422314; }
 .counter { margin-top: .35rem; color: var(--muted); font-size: .8rem; text-align: right; font-variant-numeric: tabular-nums; }
 .counter[data-near] { color: #8a5a12; }
 .dropZone {
@@ -135,7 +125,6 @@
   background: var(--paper);
   text-align: center;
 }
-.dropZone[data-dragging] { border-color: var(--green); background: #eef5ea; }
 .dropZone .controlRow { justify-content: center; }
 .previewImage { max-height: 14rem; max-width: 100%; border: 1px solid var(--line); border-radius: .5rem; object-fit: contain; }
 .hint { color: var(--muted); font-size: .8rem; }
@@ -167,6 +156,9 @@
 .plan[open] > summary::before { transform: rotate(90deg); }
 .plan > summary:hover .planTitle { color: var(--green); }
 .planTitle { flex: 1 1 14rem; font-weight: 650; }
+.assignedBy { display: block; margin-top: .2rem; color: var(--muted); font-size: .8rem; font-weight: 400; }
+.planControls { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; margin-block: .5rem; }
+.inputArea[data-dragging] { outline: 2px dashed var(--green); outline-offset: 3px; border-radius: .5rem; }
 .planMeta { display: flex; flex-wrap: wrap; gap: .25rem .75rem; color: var(--muted); font-size: .8rem; }
 .reviewBadge { padding: .05rem .5rem; border-radius: 1rem; background: #fdf1d8; color: #6f4c0d; font-weight: 650; }
 .planSection {

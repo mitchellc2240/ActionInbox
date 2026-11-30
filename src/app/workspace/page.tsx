@@ -14,6 +14,7 @@ import { TaskCheckbox } from "./task-checkbox";
 import { taskPriorities } from "@/lib/task-priorities";
 import { calendarDate, formatDueDate, taskDueDate } from "@/lib/deadlines";
 import { userToday } from "@/lib/time-zone";
+import { SavedPlanList } from "./saved-plan-list";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Workspace", robots: { index: false } };
@@ -28,9 +29,12 @@ function PlanCard({ plan, open, today }: { plan: SavedPlan; open: boolean; today
   const openCount = accepted.filter((task) => !plan.completed[task.index]).length;
 
   return (
-    <details id={`plan-${plan.id}`} className={styles.plan} open={open || undefined}>
+    <details id={`plan-${plan.id}`} className={styles.plan} open={open || undefined} data-plan>
       <summary>
-        <span className={styles.planTitle}>{plan.result.assignment_title ?? "Email plan"}</span>
+        <span className={styles.planTitle}>
+          {plan.result.assignment_title ?? "Email plan"}
+          {plan.result.assigned_by && <span className={styles.assignedBy}>Assigned by {plan.result.assigned_by}</span>}
+        </span>
         <span className={styles.planMeta}>
           <span>Saved {formatDueDate(plan.saved_on)}</span>
           {accepted.length > 0 && <span>{openCount === 0 ? "All done" : `${openCount} open ${openCount === 1 ? "task" : "tasks"}`}</span>}
@@ -142,18 +146,20 @@ export default async function WorkspacePage({ searchParams }: {
               {query && <Link href="/workspace">Clear</Link>}
             </form>
             {!plans && <p role="alert">Could not load your saved plans. Try again shortly.</p>}
-            {pinned && <PlanCard plan={pinned} open today={today} />}
-            {plans?.length === 0 && !pinned && <div className={styles.empty}>
-              {query
-                ? <p>No plans match &ldquo;{query}&rdquo;.</p>
-                : page > 1
-                  ? <p>No more plans. <Link href="/workspace">Back to the newest</Link></p>
-                  : <>
-                    <p><strong>No plans yet.</strong></p>
-                    <p>Paste an email on the left. You&apos;ll get a summary, suggested tasks with due dates, and a draft reply here.</p>
-                  </>}
-            </div>}
-            {visible.map((plan) => <PlanCard key={plan.id} plan={plan} open={plan.id === openId} today={today} />)}
+            <SavedPlanList count={visible.length + (pinned ? 1 : 0)}>
+              {pinned && <PlanCard plan={pinned} open today={today} />}
+              {plans?.length === 0 && !pinned && <div className={styles.empty}>
+                {query
+                  ? <p>No plans match &ldquo;{query}&rdquo;.</p>
+                  : page > 1
+                    ? <p>No more plans. <Link href="/workspace">Back to the newest</Link></p>
+                    : <>
+                      <p><strong>No plans yet.</strong></p>
+                      <p>Paste an email on the left. You&apos;ll get a summary, suggested tasks with due dates, and a draft reply here.</p>
+                    </>}
+              </div>}
+              {visible.map((plan) => <PlanCard key={plan.id} plan={plan} open={plan.id === openId} today={today} />)}
+            </SavedPlanList>
             {(page > 1 || hasNext) && <nav className={styles.pager} aria-label="Saved plan pages">
               {page > 1 ? <Link href={{ pathname: "/workspace", query: { ...(query && { q: query }), page: page - 1 } }}>← Newer</Link> : <span />}
               <span className={styles.muted}>Page {page}</span>
