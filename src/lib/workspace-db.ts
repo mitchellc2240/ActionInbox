@@ -211,6 +211,16 @@ export async function saveReplyDraft(userId: string, planId: string, draft: stri
   return rows.length === 1;
 }
 
+export async function saveRequester(userId: string, planId: string, name: string) {
+  const rows = await database()`
+    UPDATE actioninbox.plans
+    SET result = jsonb_set(result, '{assigned_by}', to_jsonb(${name}::text))
+    WHERE user_id = ${userId} AND id = ${planId}::uuid
+    RETURNING id
+  `;
+  return rows.length === 1;
+}
+
 export async function deletePlan(userId: string, planId: string) {
   await database()`
     DELETE FROM actioninbox.plans

@@ -15,6 +15,7 @@ import { taskPriorities } from "@/lib/task-priorities";
 import { calendarDate, formatDueDate, taskDueDate } from "@/lib/deadlines";
 import { userToday } from "@/lib/time-zone";
 import { SavedPlanList } from "./saved-plan-list";
+import { RequesterForm } from "./requester-form";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Workspace", robots: { index: false } };
@@ -33,7 +34,7 @@ function PlanCard({ plan, open, today }: { plan: SavedPlan; open: boolean; today
       <summary>
         <span className={styles.planTitle}>
           {plan.result.assignment_title ?? "Email plan"}
-          {plan.result.assigned_by && <span className={styles.assignedBy}>Assigned by {plan.result.assigned_by}</span>}
+          <span className={styles.assignedBy}>Assigned by · {plan.result.assigned_by || "Not recorded"}</span>
         </span>
         <span className={styles.planMeta}>
           <span>Saved {formatDueDate(plan.saved_on)}</span>
@@ -44,6 +45,7 @@ function PlanCard({ plan, open, today }: { plan: SavedPlan; open: boolean; today
       <section className={styles.planSection} aria-label="Email summary">
         <h3 className={styles.sectionTitle}>Summary</h3>
         <p>{plan.result.summary}</p>
+        <RequesterForm planId={plan.id} name={plan.result.assigned_by ?? ""} />
         {plan.result.assignment_deadline && <p className={styles.overall}>
           <strong>Overall due date</strong> · {overallDate ? formatDueDate(overallDate) : plan.result.assignment_deadline}
         </p>}
@@ -120,7 +122,7 @@ export default async function WorkspacePage({ searchParams }: {
     ? await getPlan(userId, selected).catch(() => null)
     : null;
   const hasNext = Boolean(plans && plans.length > plansPerPage && page < 10_000);
-  const openId = selected ?? (page === 1 && !query ? visible[0]?.id : undefined);
+  const openId = selected;
 
   return (
     <>
@@ -146,7 +148,7 @@ export default async function WorkspacePage({ searchParams }: {
               {query && <Link href="/workspace">Clear</Link>}
             </form>
             {!plans && <p role="alert">Could not load your saved plans. Try again shortly.</p>}
-            <SavedPlanList count={visible.length + (pinned ? 1 : 0)}>
+            <SavedPlanList count={visible.length + (pinned ? 1 : 0)} selectedPlan={selected}>
               {pinned && <PlanCard plan={pinned} open today={today} />}
               {plans?.length === 0 && !pinned && <div className={styles.empty}>
                 {query

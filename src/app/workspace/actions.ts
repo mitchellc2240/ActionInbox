@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getAuth } from "@/lib/auth";
-import { acceptAllTasks, deletePlan, editSavedTask, saveReplyDraft, setTask } from "@/lib/workspace-db";
+import { acceptAllTasks, deletePlan, editSavedTask, saveReplyDraft, saveRequester, setTask } from "@/lib/workspace-db";
 import { calendarDate } from "@/lib/deadlines";
 import { isTaskPriority } from "@/lib/task-priorities";
 
@@ -104,4 +104,23 @@ export async function removePlan(planId: string, _previous: string, _form: FormD
   }
   refreshTasks();
   return "";
+}
+
+export async function updateRequester(planId: string, _previous: { message: string; error: boolean }, form: FormData) {
+  const submitted = form.get("assigned_by");
+  if (typeof planId !== "string" || !planIdPattern.test(planId) || typeof submitted !== "string" || submitted.length > 200) {
+    return { message: "Enter a name of up to 200 characters.", error: true };
+  }
+  try {
+    const auth = getAuth();
+    const session = auth && (await auth.getSession()).data;
+    if (!session?.user) return { message: "Sign in again to save the requester.", error: true };
+    if (!await saveRequester(session.user.id, planId, submitted.trim())) {
+      return { message: "This plan is no longer available.", error: true };
+    }
+  } catch {
+    return { message: "Could not save the requester. Try again shortly.", error: true };
+  }
+  refreshTasks();
+  return { message: "Requester saved.", error: false };
 }

@@ -1,10 +1,16 @@
 "use client";
 
-import { useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import styles from "./workspace.module.css";
 
-export function SavedPlanList({ children, count }: { children: ReactNode; count: number }) {
+export function SavedPlanList({ children, count, selectedPlan }: { children: ReactNode; count: number; selectedPlan: string | null }) {
   const list = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    list.current?.querySelectorAll<HTMLDetailsElement>("details[data-plan]").forEach((plan) => {
+      plan.open = selectedPlan !== null && plan.id === `plan-${selectedPlan}`;
+    });
+  }, [selectedPlan]);
 
   function setExpanded(open: boolean) {
     list.current?.querySelectorAll<HTMLDetailsElement>("details[data-plan]").forEach((plan) => {
