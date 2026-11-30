@@ -5,7 +5,7 @@ import { planOptions } from "@/lib/plan-options";
 import { resolveRequester } from "@/lib/requester";
 import { getAuth } from "@/lib/auth";
 import { getAnalysisPreferences, savePlan } from "@/lib/workspace-db";
-import { applySignOff, preferenceInstructions } from "@/lib/analysis-preferences";
+import { applySignOff, preferenceInstructions, recipientNames } from "@/lib/analysis-preferences";
 import { localDate, validTimeZone } from "@/lib/deadlines";
 
 const maxImageBytes = 3 * 1024 * 1024;
@@ -121,6 +121,8 @@ export async function POST(request: Request) {
   let reservation: string | null = null;
   try {
     const [preferences, currentPlan] = await Promise.all([getAnalysisPreferences(userId), accountPlan(userId)]);
+    const outlookImport = form.get("source") === "outlook";
+    if (outlookImport && currentPlan.tier !== "pro") return error("Outlook import requires Pro. Compare plans in Account.", 403);
     const today = localDate(new Date(), validTimeZone(preferences.time_zone || form.get("time_zone")));
     const parseDate = (deadline: string | null) => personalizedDate(deadline, today, preferences.date_format);
     reservation = await reserveAnalysis(userId, planOptions[currentPlan.tier].limit);
@@ -135,7 +137,7 @@ export async function POST(request: Request) {
         model: "gpt-5.4-mini",
         store: false,
         max_output_tokens: 2500,
-        instructions: [...instructions, ...preferenceInstructions({ ...preferences, name_aliases: preferences.name_aliases || recipientName })].join("\n"),
+        instructions: [...instructions, ...preferenceInstructions({ ...preferences, name_aliases: recipientNames(recipientName, preferences.name_aliases) })].join("\n"),
         input: [{ role: "user", content }],
         text: { format: { type: "json_schema", name: "action_plan", strict: true, schema } },
       }),
@@ -156,6 +158,7 @@ export async function POST(request: Request) {
     const overallDate = parseDate(parsed.assignment_deadline);
     const plan = {
       ...parsed,
+      ...(outlookImport && { source: "outlook" }),
       assigned_by: resolveRequester(parsed),
       assignment_due_date: overallDate,
       reply_draft: applySignOff(parsed.reply_draft, preferences.reply_sign_off),

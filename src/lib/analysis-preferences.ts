@@ -81,3 +81,7 @@ export function preferenceInstructions(preferences: AnalysisPreferences) {
     JSON.stringify({ role_context: preferences.role_context, recipient_names: preferences.name_aliases, writing_style: preferences.writing_instructions, priority_rules: preferences.priority_rules }),
   ];
 }
+
+export function recipientNames(accountName: string, aliases: string) {
+  return [...new Set([accountName.trim(), ...aliases.split(/[,;\n]/).map((name) => name.trim())].filter(Boolean))].join(", ");
+}

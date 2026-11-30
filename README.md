@@ -65,3 +65,16 @@ Run `db/008_personalization_and_monthly_usage.sql` after migrations 002–007, b
 - For restricted Stripe keys, allow reading Prices/Products/Subscriptions/Customers and creating Checkout Sessions/Billing Portal Sessions. Existing customer creation also needs Customers write.
 - Optional preferences include role context, recipient names, writing instructions, reply length, priority rules, time zone, numeric date format, and clearly labeled proposed dates for undated tasks.
 - The app does not advertise multiple preference profiles or batch processing; those are future features.
+
+
+## Manual tasks, archives, and Outlook
+
+Apply `db/009_plan_archives.sql` before this release. Archive/restore actions always filter by the signed-in owner; archived plans remain saved but are excluded from Calendar. Bulk selection is limited to the current page (25, plus a deep-linked plan). Permanent deletion remains a separate confirmed action.
+
+Manual tasks are immediately accepted, use no AI analyses, and support optional date, priority, and plan notes. Create a new plan or append to an active saved plan. Plans support up to 100 task slots; task indexes remain stable when tasks are deleted.
+
+Your account name is displayed separately from optional aliases. Both are always included as recipient identity hints for new analyses.
+
+The Pro Outlook integration uses Office.js ReadItem permissions and the Office dialog API, not mailbox OAuth. Install `/outlook-manifest.xml` following `/outlook/setup`. Only the selected email is read on a user click. It stays in client memory until a signed-in Pro user explicitly submits Analyze email. No email text is placed in URLs, browser storage, or a transfer database. The server checks Pro again before reserving an analysis. Cross-window messages are restricted to the app origin; all existing routes retain frame protections except the Outlook pages, which allow only self and named Outlook origins.
+
+Outlook setup requires sideloading (or Microsoft 365 admin deployment) and DialogApi 1.2 support. Manifest validation is not a substitute for testing in the actual Outlook host. Automatic mailbox monitoring remains outside this integration.

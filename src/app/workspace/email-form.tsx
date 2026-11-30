@@ -9,12 +9,12 @@ const maxImageBytes = 3 * 1024 * 1024;
 const imageTypes = ["image/png", "image/jpeg", "image/webp"];
 const progressSteps = ["Reading the email…", "Finding tasks and deadlines…", "Drafting a reply…"];
 
-export function EmailForm({ remaining, limit }: { remaining: number | null; limit: number }) {
+export function EmailForm({ remaining, limit, initialText = "", source }: { remaining: number | null; limit: number; initialText?: string; source?: "outlook" }) {
   const router = useRouter();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState(0);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initialText);
   const [image, setImage] = useState<File | null>(null);
   const [preview, setPreview] = useState("");
   const [dragging, setDragging] = useState(false);
@@ -60,6 +60,7 @@ export function EmailForm({ remaining, limit }: { remaining: number | null; limi
     event.preventDefault();
     setError("");
     const body = new FormData();
+    if (source) body.set("source", source);
     body.set("time_zone", Intl.DateTimeFormat().resolvedOptions().timeZone);
     if (!image) {
       if (!text.trim()) return setError("Paste the email text first.");

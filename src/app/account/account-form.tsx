@@ -9,8 +9,8 @@ const auth = createAuthClient();
 
 type Message = { text: string; error: boolean };
 
-export function AccountForm({ email, name, initialMode = "signin" }: {
-  email?: string; name?: string | null; initialMode?: "signin" | "signup";
+export function AccountForm({ email, name, initialMode = "signin", returnTo = "/workspace" }: {
+  email?: string; name?: string | null; initialMode?: "signin" | "signup"; returnTo?: "/workspace" | "/outlook/import";
 }) {
   const [signup, setSignup] = useState(initialMode === "signup");
   const [showPassword, setShowPassword] = useState(false);
@@ -40,7 +40,7 @@ export function AccountForm({ email, name, initialMode = "signin" }: {
           setMessage("Check the verification code or request a new one.", true);
           return;
         }
-        window.location.assign("/workspace");
+        window.location.assign(returnTo);
         return;
       }
       if (recovery === "request") {
@@ -79,7 +79,7 @@ export function AccountForm({ email, name, initialMode = "signin" }: {
         setVerifyAddress(credentials.email);
         setMessage("Check your email for a verification code.");
       } else {
-        window.location.assign("/workspace");
+        window.location.assign(returnTo);
       }
     } catch {
       setMessage("Accounts are temporarily unavailable. Try again shortly.", true);

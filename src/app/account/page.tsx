@@ -60,7 +60,7 @@ export default async function AccountPage({ searchParams }: {
             <h2 id="preferences-heading">AI preferences</h2>
             <p className={styles.description}>These apply to your next analysis. Saved plans don&apos;t change.</p>
             {preferences
-              ? <PreferencesForm preferences={preferences} />
+              ? <PreferencesForm preferences={preferences} accountName={user.name || ""} />
               : <p role="alert">Could not load your preferences. Try again shortly.</p>}
           </section>
           <div className={styles.rightColumn}>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="MailApp">
+  <Id>2d501af6-88b8-4a3b-a034-aeb21f599621</Id>
+  <Version>1.0.0.0</Version><ProviderName>ActionInbox</ProviderName><DefaultLocale>en-US</DefaultLocale>
+  <DisplayName DefaultValue="Send to ActionInbox" />
+  <Description DefaultValue="Send the selected email to your Pro workspace for review and analysis. No automatic mailbox monitoring." />
+  <IconUrl DefaultValue="https://action-inbox-sooty.vercel.app/outlook-icon.png" />
+  <HighResolutionIconUrl DefaultValue="https://action-inbox-sooty.vercel.app/outlook-icon.png" />
+  <SupportUrl DefaultValue="https://action-inbox-sooty.vercel.app/outlook/setup" />
+  <AppDomains><AppDomain>https://action-inbox-sooty.vercel.app</AppDomain></AppDomains>
+  <Hosts><Host Name="Mailbox" /></Hosts>
+  <Requirements><Sets><Set Name="Mailbox" MinVersion="1.1" /></Sets></Requirements>
+  <FormSettings><Form xsi:type="ItemRead"><DesktopSettings>
+    <SourceLocation DefaultValue="https://action-inbox-sooty.vercel.app/outlook" /><RequestedHeight>350</RequestedHeight>
+  </DesktopSettings></Form></FormSettings>
+  <Permissions>ReadItem</Permissions><Rule xsi:type="ItemIs" ItemType="Message" FormType="Read" />
+  <DisableEntityHighlighting>false</DisableEntityHighlighting>
+</OfficeApp>

@@ -9,7 +9,7 @@ import { isTaskPriority } from "@/lib/task-priorities";
 const planIdPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 function isTaskReference(planId: string, index: number) {
-  return typeof planId === "string" && planIdPattern.test(planId) && Number.isInteger(index) && index >= 0 && index < 8;
+  return typeof planId === "string" && planIdPattern.test(planId) && Number.isInteger(index) && index >= 0 && index < 100;
 }
 
 function refreshTasks() {

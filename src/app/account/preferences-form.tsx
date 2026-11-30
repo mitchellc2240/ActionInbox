@@ -12,7 +12,7 @@ const labels = {
   reply_length: "Draft reply length", date_format: "Numeric date format", undated_tasks: "Tasks without a deadline",
 } satisfies Record<keyof typeof preferenceOptions, string>;
 
-export function PreferencesForm({ preferences }: { preferences: AnalysisPreferences }) {
+export function PreferencesForm({ preferences, accountName }: { preferences: AnalysisPreferences; accountName: string }) {
   const [values, setValues] = useState<Record<keyof AnalysisPreferences, string>>(preferences);
   const [result, action, pending] = useActionState<SaveResult, FormData>(savePreferences, { status: "idle", message: "" });
   const [changed, setChanged] = useState(false);
@@ -39,12 +39,16 @@ export function PreferencesForm({ preferences }: { preferences: AnalysisPreferen
             value={values.reply_sign_off} onChange={(event) => { setValues({ ...values, reply_sign_off: event.target.value }); setChanged(true); }} />
           <span className={styles.hint}>Added to the end of new draft replies.</span>
         </label>
+        <label>Your name
+          <input value={accountName} readOnly aria-describedby="account-name-hint" />
+          <span id="account-name-hint" className={styles.hint}>From your account. Always included alongside any aliases when analyzing emails.</span>
+        </label>
         <details className={styles.advanced}>
           <summary>Advanced preferences</summary>
           <div className={styles.advancedFields}>
             {([
               ["role_context", "Your role and context", "For example: student balancing assignments and club projects", 500],
-              ["name_aliases", "Your name and aliases", "For example: Mitchell, Mitch, MC", 200],
+              ["name_aliases", "Aliases (optional)", "For example: Mitch, MC", 200],
               ["writing_instructions", "Writing instructions", "For example: use bullets, avoid exclamation marks, never promise a completion date", 1000],
               ["priority_rules", "Priority rules", "For example: urgent for blockers or deadlines within 24 hours; low for optional follow-ups", 500],
             ] as const).map(([key, label, placeholder, maxLength]) => <label key={key} className={styles.field}>

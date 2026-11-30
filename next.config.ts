@@ -11,7 +11,13 @@ const securityHeaders = [
 const config: NextConfig = {
   poweredByHeader: false,
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path((?!outlook(?:/|$)).*)", headers: securityHeaders },
+      { source: "/outlook/:path*", headers: [
+        ...securityHeaders.filter((header) => !["X-Frame-Options", "Content-Security-Policy"].includes(header.key)),
+        { key: "Content-Security-Policy", value: "frame-ancestors 'self' https://outlook.office.com https://outlook.office365.com https://outlook.live.com https://outlook.cloud.microsoft" },
+      ] },
+    ];
   },
 };
 

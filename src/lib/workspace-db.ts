@@ -46,7 +46,9 @@ export async function savePlan(userId: string, result: string, reservation: stri
 export type SavedPlan = {
   id: string;
   saved_on: string;
+  archived_at: string | null;
   result: {
+    source?: "manual" | "outlook";
     assignment_title: string | null;
     assigned_by?: string | null;
     summary: string;
@@ -71,11 +73,11 @@ function withRequester(plan: SavedPlan): SavedPlan {
 
 export const plansPerPage = 25;
 
-export async function listPlans(userId: string, query: string, page: number) {
+export async function listPlans(userId: string, query: string, page: number, archived = false) {
   const plans = await database()`
-    SELECT id, result, completed, (created_at AT TIME ZONE 'UTC')::date::text AS saved_on
+    SELECT id, result, completed, archived_at::text, (created_at AT TIME ZONE 'UTC')::date::text AS saved_on
     FROM actioninbox.plans
-    WHERE user_id = ${userId}
+    WHERE user_id = ${userId} AND (archived_at IS NOT NULL) = ${archived}
       AND (${query} = '' OR strpos(lower(concat_ws(' ',
         result->>'assignment_title',
         result->>'summary',
@@ -90,7 +92,7 @@ export async function listPlans(userId: string, query: string, page: number) {
 
 export async function getPlan(userId: string, planId: string) {
   const [plan] = await database()`
-    SELECT id, result, completed, (created_at AT TIME ZONE 'UTC')::date::text AS saved_on
+    SELECT id, result, completed, archived_at::text, (created_at AT TIME ZONE 'UTC')::date::text AS saved_on
     FROM actioninbox.plans
     WHERE user_id = ${userId} AND id = ${planId}::uuid
   ` as SavedPlan[];
@@ -102,7 +104,7 @@ export async function listTaskPlans(userId: string) {
     SELECT id, result->>'assignment_title' AS title, result->>'assigned_by' AS assigned_by, result->>'summary' AS summary, result->>'reply_draft' AS reply_draft, result->'tasks' AS tasks, completed,
       (created_at AT TIME ZONE 'UTC')::date::text AS saved_on
     FROM actioninbox.plans
-    WHERE user_id = ${userId}
+    WHERE user_id = ${userId} AND archived_at IS NULL
     ORDER BY created_at DESC, id DESC
   ` as {
     id: string;
@@ -191,4 +193,26 @@ export async function deletePlan(userId: string, planId: string) {
     DELETE FROM actioninbox.plans
     WHERE user_id = ${userId} AND id = ${planId}::uuid
   `;
+}
+
+export async function archivePlans(userId: string, ids: string[], archive: boolean) {
+  const rows = await database()`UPDATE actioninbox.plans
+    SET archived_at = CASE WHEN ${archive} THEN now() ELSE NULL END
+    WHERE user_id = ${userId} AND id = ANY(${ids}::uuid[])
+      AND (archived_at IS NOT NULL) <> ${archive} RETURNING id`;
+  return rows.length;
+}
+
+export async function createManualPlan(userId: string, result: string) {
+  const [row] = await database()`INSERT INTO actioninbox.plans (user_id, result)
+    VALUES (${userId}, ${result}::jsonb) RETURNING id`;
+  return row.id as string;
+}
+
+export async function appendManualTask(userId: string, planId: string, task: string) {
+  const rows = await database()`UPDATE actioninbox.plans
+    SET result = jsonb_set(result, '{tasks}', (result->'tasks') || jsonb_build_array(${task}::jsonb))
+    WHERE user_id = ${userId} AND id = ${planId}::uuid AND archived_at IS NULL
+      AND jsonb_array_length(result->'tasks') < 100 RETURNING id`;
+  return rows.length === 1;
 }

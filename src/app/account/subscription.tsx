@@ -49,6 +49,7 @@ export async function Subscription({ userId, status, sessionId, view = "current"
       {current.state === "needs_attention" && <p role="alert">Your payment needs attention. Update it in Manage billing.</p>}
       {(current.tier !== "free" || current.state === "needs_attention") && <BillingForm portal />}
     </>}
+    <p className={styles.description}><Link href="/outlook/setup">Set up the Outlook add-in</Link> · Included with Pro. Send selected emails to ActionInbox.</p>
     {billing && !billing.livemode && <p className={styles.notice}>Stripe test mode. No real payments.</p>}
     {paid && <p role="status" className={styles.success}>Payment confirmed. Your plan is ready.</p>}
     {status === "success" && !paid && current?.tier === "free" && <p role="status">Checking payment. Refresh shortly to confirm your plan.</p>}
@@ -65,7 +66,7 @@ export async function Subscription({ userId, status, sessionId, view = "current"
           <div className={styles.cardHeader}><h3>{plan.name}</h3>{selected && <span className={styles.badge}>Current plan</span>}</div>
           <p className={styles.planPrice}><strong>${plan.price.toFixed(2)}</strong><span> / month</span></p>
           <p>{plan.description}</p>
-          <ul><li><strong>{plan.limit} analyses / month</strong></li><li>Text and screenshots</li><li>Saved plans and Calendar</li><li>Editable replies and AI preferences</li></ul>
+          <ul><li><strong>{plan.limit} analyses / month</strong></li><li>Text and screenshots</li><li>Saved plans and Calendar</li><li>Editable replies and AI preferences</li>{tier === "pro" && <li>Outlook selected-email add-in</li>}</ul>
           {tier === "free" ? current && !selected && <BillingForm portal label="Manage or cancel" />
             : selected ? <p className={styles.hint}>You’re on this plan.</p>
             : current && availability[tier === "plus" ? 0 : 1] ? <BillingForm portal={false} tier={tier} label={current.tier === "free" ? `Choose ${plan.name}` : `Switch to ${plan.name}`} />

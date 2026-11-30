@@ -95,6 +95,7 @@ export default async function Home() {
               <li><Icon name="check" />Summaries, tasks and editable replies</li>
               <li><Icon name="check" />Text and screenshots</li>
               <li><Icon name="check" />Calendar, priorities and AI preferences</li>
+              {key === "pro" && <li><Icon name="check" />Outlook selected-email add-in</li>}
             </ul>
             <Link className={`button ${key === "plus" ? "button-primary" : "button-secondary"}`} href="/account?mode=signup">{key === "free" ? "Create a free account" : `Explore ${plan.name}`}</Link>
           </article>)}

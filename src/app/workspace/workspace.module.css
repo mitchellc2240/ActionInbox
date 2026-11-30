@@ -218,3 +218,15 @@
   .panel :is(input, select, textarea) { font-size: 1rem; }
   .panel button { min-height: 2.5rem; }
 }
+
+.selectablePlan { display: grid; grid-template-columns: 1.1rem minmax(0, 1fr); gap: .65rem; align-items: start; }
+input.planSelect { width: 1.1rem; height: 1.1rem; margin-top: 1.3rem; accent-color: var(--green); }
+.selectablePlan > details { min-width: 0; }
+.bulkPlans, .archiveTabs { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin-block: .85rem; }
+.archiveTabs a { padding: .35rem .75rem; border: 1px solid var(--line); border-radius: 1rem; text-decoration: none; }
+.archiveTabs a[aria-current="page"] { background: var(--green); color: white; }
+.manualTask { margin-top: 1rem; padding: .85rem; border: 1px solid var(--line); border-radius: .6rem; }
+.manualTask > summary { cursor: pointer; color: var(--green); font-weight: 650; }
+.manualFields { display: grid; gap: .75rem; margin-top: 1rem; min-width: 0; }
+.manualFields label { display: grid; gap: .3rem; font-size: .875rem; }
+.manualFields :is(input, select, textarea) { width: 100%; padding: .6rem; border: 1px solid var(--line); border-radius: .4rem; background: white; }

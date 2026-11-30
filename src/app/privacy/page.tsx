@@ -22,6 +22,7 @@ export default function Privacy() {
 
     <h2>What happens to the emails you submit</h2>
     <p>Your saved AI preferences may include your role, name aliases, writing instructions, priority rules, and date settings. These are specific to your account and are sent with new analysis requests to personalize results.</p>
+    <p>For the optional Outlook add-in, only the selected email is read after you choose Send to ActionInbox. Its text stays in the add-in until you submit it for analysis. The add-in does not automatically monitor your mailbox. Archived plans remain stored in your account until permanently deleted.</p>
     <p>The text or screenshot you submit is sent to OpenAI to generate the analysis. ActionInbox asks OpenAI not to store the request, and does not save the original email text or screenshot itself. Only the generated plan is saved to your account. OpenAI may retain API data for a limited time for abuse monitoring under its own API policies.</p>
     <p>Please remove passwords, financial details and other sensitive information you don&apos;t need analyzed before submitting.</p>
 
