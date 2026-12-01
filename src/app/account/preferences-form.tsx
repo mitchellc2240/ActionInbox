@@ -1,9 +1,25 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { preferenceOptions, type AnalysisPreferences } from "@/lib/analysis-preferences";
 import { savePreferences, type SaveResult } from "./preference-actions";
 import styles from "./account.module.css";
+
+const commonTimeZones = [
+  ["UTC", "UTC"],
+  ["America/New_York", "Eastern Time — New York"],
+  ["America/Chicago", "Central Time — Chicago"],
+  ["America/Denver", "Mountain Time — Denver"],
+  ["America/Phoenix", "Arizona — Phoenix"],
+  ["America/Los_Angeles", "Pacific Time — Los Angeles"],
+  ["America/Anchorage", "Alaska — Anchorage"],
+  ["Pacific/Honolulu", "Hawaii — Honolulu"],
+  ["Europe/London", "United Kingdom — London"],
+  ["Europe/Paris", "Central Europe — Paris"],
+  ["Asia/Kolkata", "India — Kolkata"],
+  ["Asia/Tokyo", "Japan — Tokyo"],
+  ["Australia/Sydney", "Australia — Sydney"],
+] as const;
 
 const labels = {
   summary_length: "Summary length",
@@ -16,6 +32,12 @@ export function PreferencesForm({ preferences, accountName }: { preferences: Ana
   const [values, setValues] = useState<Record<keyof AnalysisPreferences, string>>(preferences);
   const [result, action, pending] = useActionState<SaveResult, FormData>(savePreferences, { status: "idle", message: "" });
   const [changed, setChanged] = useState(false);
+  const [timeZones, setTimeZones] = useState<string[]>([]);
+  useEffect(() => {
+    try { setTimeZones(Intl.supportedValuesOf("timeZone")); } catch { /* Common zones remain available in older browsers. */ }
+  }, []);
+  const otherTimeZones = [...new Set([values.time_zone, ...timeZones])]
+    .filter((zone) => zone && !commonTimeZones.some(([value]) => value === zone)).sort();
 
   return (
     <form action={action} onReset={(event) => event.preventDefault()} onSubmit={() => setChanged(false)}>
@@ -56,9 +78,13 @@ export function PreferencesForm({ preferences, accountName }: { preferences: Ana
                 onChange={(event) => { setValues({ ...values, [key]: event.target.value }); setChanged(true); }} />
             </label>)}
             <label className={styles.field}>Time zone (optional)
-              <input name="time_zone" maxLength={100} placeholder="Automatic from your browser, or America/New_York" value={values.time_zone}
-                onChange={(event) => { setValues({ ...values, time_zone: event.target.value }); setChanged(true); }} />
-              <span className={styles.hint}>Used to resolve dates such as today and Friday.</span>
+              <select name="time_zone" value={values.time_zone}
+                onChange={(event) => { setValues({ ...values, time_zone: event.target.value }); setChanged(true); }}>
+                <option value="">Automatic — use this device’s time zone</option>
+                <optgroup label="Common time zones">{commonTimeZones.map(([zone, label]) => <option key={zone} value={zone}>{label}</option>)}</optgroup>
+                {otherTimeZones.length > 0 && <optgroup label="All other time zones">{otherTimeZones.map((zone) => <option key={zone} value={zone}>{zone.replaceAll("_", " ").replaceAll("/", " / ")}</option>)}</optgroup>}
+              </select>
+              <span className={styles.hint}>Used to resolve dates such as today and Friday. Named time zones adjust for daylight saving time where applicable.</span>
             </label>
             {(["date_format", "undated_tasks"] as const).map((key) => <label key={key} className={styles.field}>
               {labels[key]}<select name={key} value={values[key]} onChange={(event) => { setValues({ ...values, [key]: event.target.value }); setChanged(true); }}>
