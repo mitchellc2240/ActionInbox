@@ -1,0 +1,28 @@
+.help { padding-block: 2.5rem 4rem; max-width: 980px; }
+.intro { max-width: 46rem; }
+.eyebrow { color: var(--green); font-size: .75rem; text-transform: uppercase; letter-spacing: .12em; font-weight: 650; }
+.intro h1 { margin-block: .6rem 1rem; font-size: clamp(2rem, 4vw, 3rem); font-weight: 700; letter-spacing: -.045em; line-height: 1.15; }
+.intro > p:last-of-type { color: var(--muted); line-height: 1.8; }
+.actions, .contents { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.5rem; }
+.actions a, .help button { padding: .6rem 1rem; border: 1px solid var(--line); border-radius: .5rem; font-size: .875rem; font-weight: 650; color: var(--green); background: white; }
+.actions a.primary, .help button { background: var(--green); color: white; border-color: var(--green); }
+.contents { gap: .5rem 1.25rem; padding-block: 1.25rem; border-block: 1px solid var(--line); font-size: .875rem; }
+.contents a { color: var(--green); }
+.section { padding-top: 2.25rem; scroll-margin-top: 1rem; }
+.section h2 { font-size: 1.4rem; font-weight: 650; letter-spacing: -.025em; margin-bottom: .8rem; }
+.section h3 { font-size: 1.05rem; font-weight: 650; margin-top: 1.3rem; }
+.section p { margin-block: .75rem; line-height: 1.8; color: var(--muted); }
+.section a { color: var(--green); text-decoration: underline; text-underline-offset: 3px; }
+.section strong { color: var(--ink); font-weight: 650; }
+.section ul, .steps { padding-left: 1.3rem; display: grid; gap: .8rem; color: var(--muted); line-height: 1.8; }
+.section pre { white-space: pre-wrap; overflow-wrap: anywhere; background: white; border: 1px solid var(--line); padding: 1.25rem; border-radius: .7rem; margin-block: 1rem; font: inherit; line-height: 1.7; }
+.features { display: grid; gap: 1rem; }
+.features > div { display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: 1rem; }
+.features dt { font-weight: 650; color: var(--green); }
+.features dd { color: var(--muted); line-height: 1.8; }
+.planGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.planGrid article { padding: 1.25rem; border: 1px solid var(--line); background: white; border-radius: .7rem; }
+.planGrid article h3 { margin: 0; }
+.section details { padding-block: 1rem; border-bottom: 1px solid var(--line); }
+.section summary { font-weight: 600; cursor: pointer; }
+@media (max-width: 650px) { .features > div, .planGrid { grid-template-columns: minmax(0, 1fr); } .features > div { gap: .25rem; } }

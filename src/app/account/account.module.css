@@ -89,3 +89,5 @@
 .planPrice span, .planCard > p { font-size: .875rem; color: var(--muted); }
 .planCard ul { display: grid; gap: .5rem; padding-left: 1rem; font-size: .875rem; flex: 1; }
 @media (max-width: 700px) { .planGrid { grid-template-columns: minmax(0, 1fr); } }
+
+.aliasSuggestion { display: grid; gap: .4rem; }

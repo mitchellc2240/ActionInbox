@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
+import { accountInitials } from "@/lib/account-identity";
 import { preferenceOptions, type AnalysisPreferences } from "@/lib/analysis-preferences";
 import { savePreferences, type SaveResult } from "./preference-actions";
 import styles from "./account.module.css";
@@ -29,6 +30,7 @@ const labels = {
 } satisfies Record<keyof typeof preferenceOptions, string>;
 
 export function PreferencesForm({ preferences, accountName }: { preferences: AnalysisPreferences; accountName: string }) {
+  const suggestedAlias = accountInitials(accountName);
   const [values, setValues] = useState<Record<keyof AnalysisPreferences, string>>(preferences);
   const [result, action, pending] = useActionState<SaveResult, FormData>(savePreferences, { status: "idle", message: "" });
   const [changed, setChanged] = useState(false);
@@ -57,7 +59,7 @@ export function PreferencesForm({ preferences, accountName }: { preferences: Ana
         ))}
         <label>
           Reply sign-off (optional)
-          <textarea name="reply_sign_off" rows={2} maxLength={160} placeholder={"Thanks,\nTaylor"}
+          <textarea name="reply_sign_off" rows={2} maxLength={160} placeholder={`Thanks,\n${accountName || "Your name"}`}
             value={values.reply_sign_off} onChange={(event) => { setValues({ ...values, reply_sign_off: event.target.value }); setChanged(true); }} />
           <span className={styles.hint}>Added to the end of new draft replies.</span>
         </label>
@@ -70,13 +72,25 @@ export function PreferencesForm({ preferences, accountName }: { preferences: Ana
           <div className={styles.advancedFields}>
             {([
               ["role_context", "Your role and context", "For example: student balancing assignments and club projects", 500],
-              ["name_aliases", "Aliases (optional)", "For example: Mitch, MC", 200],
+              ["name_aliases", "Aliases (optional)", suggestedAlias ? `For example: ${suggestedAlias}` : "Add a name you use in email", 200],
               ["writing_instructions", "Writing instructions", "For example: use bullets, avoid exclamation marks, never promise a completion date", 1000],
               ["priority_rules", "Priority rules", "For example: urgent for blockers or deadlines within 24 hours; low for optional follow-ups", 500],
-            ] as const).map(([key, label, placeholder, maxLength]) => <label key={key} className={styles.field}>
+            ] as const).map(([key, label, placeholder, maxLength]) => <div key={key}><label className={styles.field}>
               {label}<textarea name={key} rows={2} maxLength={maxLength} placeholder={placeholder} value={values[key]}
                 onChange={(event) => { setValues({ ...values, [key]: event.target.value }); setChanged(true); }} />
-            </label>)}
+            </label>
+            {key === "name_aliases" && suggestedAlias && <div className={styles.aliasSuggestion}>
+              <span className={styles.hint}>Suggested from your account name: <strong>{suggestedAlias}</strong></span>
+              <button type="button" className={styles.secondary} onClick={() => {
+                const aliases = values.name_aliases.split(/[,;\n]/).map((alias) => alias.trim()).filter(Boolean);
+                if (!aliases.some((alias) => alias.toLowerCase() === suggestedAlias.toLowerCase())) {
+                  setValues({ ...values, name_aliases: [...aliases, suggestedAlias].join(", ") });
+                  setChanged(true);
+                }
+              }}>Add {suggestedAlias} to aliases</button>
+              <span className={styles.hint}>Add any other names you actually use, then save preferences.</span>
+            </div>}
+            </div>)}
             <label className={styles.field}>Time zone (optional)
               <select name="time_zone" value={values.time_zone}
                 onChange={(event) => { setValues({ ...values, time_zone: event.target.value }); setChanged(true); }}>
